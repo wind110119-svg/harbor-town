@@ -1,10 +1,10 @@
 // 用簡單規則玩遊戲，檢查平衡與能不能玩到最後。使用和玩家相同的操作。
 import * as E from '../js/engine.js';
 import { BUILDINGS, NEEDS, PORTS, CITIES, MAX_POP } from '../js/data.js';
-export function play({ days = 3000, skill = 1, trade = true, onDay } = {}) {
-  const s = E.newGame(), log = []; const dt = 0.05; let next = 0;
+export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, onEvent } = {}) {
+  const s = E.newGame(seed), log = []; const dt = 0.05; let next = 0;
   for (let i = 0; i < days / dt; i++) {
-    for (const e of E.step(s, dt)) if (e.e === 'mission') log.push([Math.round(s.day), e.t, Math.round(s.pop)]);
+    for (const e of E.step(s, dt)) { onEvent?.(e, s); if (e.e === 'goal') log.push([Math.round(s.day), e.t, Math.round(s.pop)]); }
     if (s.day < next) continue; next = s.day + skill;
     if (onDay) onDay(s);
     if (s.pop >= MAX_POP - .5) break;
@@ -18,6 +18,7 @@ export function play({ days = 3000, skill = 1, trade = true, onDay } = {}) {
       }
       if (best) E.sail(s, h, best[1], best[2].sell, best[2].buy);
     }
+    if (E.active(s, 'plague') && s.gold > E.doctorCost(s) * 3) E.callDoctor(s);
     E.upgradePort(s);
     if (s.pop > 80) E.buyShip(s);
     const H = E.housing(s), T = Math.max(H, s.pop) * 1.1, free = E.workers(s) - E.jobs(s);

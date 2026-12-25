@@ -103,6 +103,13 @@ export class Town {
     const lack = s.miss.filter(m => NEEDS_BY_NAME[m].basic); // 居民頭上顯示缺少的東西
     if (lack.length) s.b.forEach((b, i) => { if (BUILDINGS[b.k].house && i % 3 === 0) put('x_' + lack[i % lack.length], b.c * T + 13, b.r * T + 6 + Math.sin(now / 300 + i) * 2); });
     s.ships.forEach((h, i) => { const p = this.shipPos(h, i, days(h)); if (!p) return; const q = sp['s' + i]; g.save(); g.globalAlpha = p[3]; g.translate(p[0], p[1] + Math.sin(now / 700 + i) * 1.2); g.rotate(p[2] * Math.PI / 180); g.drawImage(q.c, -24, -36, 48, 72); g.restore(); });
+    if (s.ev.some(e => e.k === 'storm')) { // 暴風雨
+      g.fillStyle = 'rgba(23,50,74,.28)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(220,238,248,.55)'; g.lineWidth = 1.3; g.beginPath();
+      for (let i = 0; i < 110; i++) { const w = x1 - x0, h = y1 - y0, x = x0 + hash(i, 7) * w, y = y0 + (hash(i, 8) * h + this.clock * 420) % h; g.moveTo(x, y); g.lineTo(x - 4, y + 15); } g.stroke();
+    }
+    if (s.ev.some(e => e.k === 'feast')) { // 節慶：沿著中央道路掛彩旗
+      for (let c = 7; c < 20; c++) for (const r of [14, 19]) { const x = c * T + 13, y = r * T + 4; if (!seen(x, y)) continue; g.fillStyle = COLORS[(c + r) % 5]; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x + 6, y); g.lineTo(x, y + 9 + Math.sin(now / 250 + c) * 1.5); g.fill(); }
+    }
     if (this.ghost) {
       const G = this.ghost, D = BUILDINGS[G.k]; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.4)';
       for (let r = Math.max(0, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);

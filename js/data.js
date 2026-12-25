@@ -80,19 +80,54 @@ export const MAP = { cols: 27, rows: 29, roadCols: [6, 13, 20], roadRows: [4, 9,
 
 export const START = { gold: 300, pop: 20, st: { 鹹魚: 40, 木材: 60 } };
 
-export const MISSIONS = [
-  { t: '蓋一座伐木場', d: '木材是所有建築的基礎。', ok: s => s.b.some(b => b.k === '伐木場'), gold: 50 },
-  { t: '再蓋兩棟木屋', d: '房屋決定人口上限。', ok: s => s.b.filter(b => b.k === '木屋' || b.k === '磚屋').length >= 4, gold: 50 },
-  { t: '派船到霧灣賣鹹魚', d: '在航海圖選一艘船，安排貨物後出航。', ok: s => s.stat.trips >= 1, gold: 80 },
-  { t: '蓋一座菜園', d: '人口到 40 人時，居民會開始要蔬菜。', ok: s => s.b.some(b => b.k === '菜園'), gold: 80 },
-  { t: '港口升到 2 級', d: '人口 60 人後，在航海圖升級港口。', ok: s => s.lv >= 2, gold: 100 },
-  { t: '自己做麵包', d: '麥田種小麥，麵包坊做麵包。80 人時開始需要。', ok: s => s.b.some(b => b.k === '麥田') && s.b.some(b => b.k === '麵包坊'), gold: 100 },
-  { t: '儲備 10 件衣服', d: '150 人時開始需要。可以買布料，也可以自己養羊織布。', ok: s => s.st.衣服 >= 10, gold: 150 },
-  { t: '人口達到 200 人', d: '維持基本需求，並繼續蓋房屋。', ok: s => s.pop >= 199.5, gold: 200 },
-  { t: '港口升到 3 級', d: '需要磚塊、石材和工具。', ok: s => s.lv >= 3, gold: 300 },
-  { t: '升級第一棟磚屋', d: '玻璃要從金沙港買。磚屋可以住 40 人。', ok: s => s.b.some(b => b.k === '磚屋'), gold: 300 },
-  { t: '讓一座週邊城鎮成長 50%', d: '持續賣給它需要的商品，它就會長大，也會賣更多東西給你。', ok: s => Object.keys(CITIES).some(c => s.city[c].pop >= CITIES[c].pop * 1.5), gold: 400 },
-  { t: '人口達到 500 人', d: '居民開始要求更多享受。', ok: s => s.pop >= 499.5, gold: 500 },
-  { t: '港口升到 4 級', d: '更大的船和倉庫。', ok: s => s.lv >= 4, gold: 500 },
-  { t: '人口達到 1000 人', d: '讓 20 種商品都穩定供應。', ok: s => s.pop >= 999.5, gold: 1000 },
+// 分段目標：同一章的目標可以用任何順序完成，全部完成就進入下一章
+export const CHAPTERS = [
+  { name: '小漁港', gold: 100, goals: [
+    { id: 'm0', t: '蓋一座伐木場', d: '木材是所有建築的基礎。', ok: s => s.b.some(b => b.k === '伐木場'), gold: 50 },
+    { id: 'm1', t: '再蓋兩棟木屋', d: '房屋決定人口上限。', ok: s => s.b.filter(b => b.k === '木屋' || b.k === '磚屋').length >= 4, gold: 50 },
+    { id: 'm2', t: '派船到霧灣賣鹹魚', d: '在航海圖選一艘船，安排貨物後出航。', ok: s => s.stat.trips >= 1, gold: 80 },
+    { id: 'm3', t: '蓋一座菜園', d: '人口到 40 人時，居民會開始要蔬菜。', ok: s => s.b.some(b => b.k === '菜園'), gold: 80 },
+  ] },
+  { name: '熱鬧的市集', gold: 250, goals: [
+    { id: 'm4', t: '港口升到 2 級', d: '人口 60 人後，在航海圖升級港口。', ok: s => s.lv >= 2, gold: 100 },
+    { id: 'm5', t: '自己做麵包', d: '麥田種小麥，麵包坊做麵包。80 人時開始需要。', ok: s => s.b.some(b => b.k === '麥田') && s.b.some(b => b.k === '麵包坊'), gold: 100 },
+    { id: 'o1', t: '完成第一張訂單', d: '航海圖下方有城鎮的限時訂單，價錢比平常高。', ok: s => s.stat.orders >= 1, gold: 150 },
+    { id: 'm6', t: '儲備 10 件衣服', d: '150 人時開始需要。可以買布料，也可以自己養羊織布。', ok: s => s.st.衣服 >= 10, gold: 150 },
+    { id: 'm7', t: '人口達到 200 人', d: '維持基本需求，並繼續蓋房屋。', ok: s => s.pop >= 199.5, gold: 200 },
+  ] },
+  { name: '石造城鎮', gold: 600, goals: [
+    { id: 'm8', t: '港口升到 3 級', d: '需要磚塊、石材和工具。', ok: s => s.lv >= 3, gold: 300 },
+    { id: 's3', t: '擁有三艘船', d: '港口 3 級可以有三艘船。', ok: s => s.ships.length >= 3, gold: 200 },
+    { id: 'm9', t: '升級第一棟磚屋', d: '玻璃要從金沙港買。磚屋可以住 40 人。', ok: s => s.b.some(b => b.k === '磚屋'), gold: 300 },
+    { id: 'o5', t: '累計完成 5 張訂單', d: '每完成一張，那座城鎮的人口也會增加。', ok: s => s.stat.orders >= 5, gold: 300 },
+    { id: 'm10', t: '讓一座週邊城鎮成長 50%', d: '持續賣給它需要的商品，它就會長大，也會賣更多東西給你。', ok: s => Object.keys(CITIES).some(c => s.city[c].pop >= CITIES[c].pop * 1.5), gold: 400 },
+  ] },
+  { name: '繁榮的海港', gold: 1200, goals: [
+    { id: 'm11', t: '人口達到 500 人', d: '居民開始要求更多享受。', ok: s => s.pop >= 499.5, gold: 500 },
+    { id: 'm12', t: '港口升到 4 級', d: '更大的船和倉庫。', ok: s => s.lv >= 4, gold: 500 },
+    { id: 'v5', t: '和五座城鎮都做過生意', d: '每座城鎮想買和出售的商品都不同。', ok: s => Object.keys(CITIES).every(c => s.stat.visited[c]), gold: 400 },
+    { id: 'b25', t: '蓋到 25 棟磚屋', d: '磚屋住得多，也省土地。', ok: s => s.b.filter(b => b.k === '磚屋').length >= 25, gold: 500 },
+  ] },
+  { name: '商會之都', gold: 3000, goals: [
+    { id: 'm13', t: '人口達到 1000 人', d: '讓 20 種商品都穩定供應。', ok: s => s.pop >= 999.5, gold: 1000 },
+    { id: 'o20', t: '累計完成 20 張訂單', d: '大船可以一次送更多貨。', ok: s => s.stat.orders >= 20, gold: 800 },
+    { id: 'g20', t: '20 種商品各存 50 件', d: '倉庫裡每一種都要有。', ok: s => Object.keys(GOODS).every(g => s.st[g] >= 50), gold: 800 },
+    { id: 'c5', t: '五座城鎮都成長 50%', d: '五座城鎮都需要穩定供貨。', ok: s => Object.keys(CITIES).every(c => s.city[c].pop >= CITIES[c].pop * 1.5), gold: 1000 },
+  ] },
 ];
+
+// 隨機事件。days：持續天數；pop：人口達到多少才會發生；w：出現機會；good：對玩家有利
+export const EVENTS = {
+  storm: { name: '暴風雨', icon: 'storm', days: 4, pop: 40, w: 3, text: '船的速度減半，漁寮產量減半。' },
+  harvest: { name: '豐收', icon: 'wheat', days: 10, pop: 40, w: 3, good: true, text: '菜園和麥田的產量增加 60%。' },
+  drought: { name: '乾旱', icon: 'sun', days: 8, pop: 90, w: 2, text: '菜園和麥田的產量減半。' },
+  plague: { name: '流行病', icon: 'sad', days: 8, pop: 120, w: 2, text: '人口停止成長，工人減少四分之一。可以花錢請醫生。' },
+  feast: { name: '節慶', icon: 'happy', days: 6, pop: 80, w: 3, good: true, text: '麵包和啤酒的消耗加倍。所有需求都有供應時，人口成長加倍。' },
+  settlers: { name: '新移民', icon: 'pop', days: 0, pop: 60, w: 2, good: true, text: '一批新居民搬進空房。' },
+  boom: { name: '大量收購', icon: 'coin', days: 12, pop: 40, w: 4, city: 'wants', good: true, text: '收購價漲到 1.5 倍。' },
+  scarce: { name: '歉收', icon: 'bell', days: 12, pop: 80, w: 2, city: 'sells', text: '停止生產，售價漲到 1.5 倍。' },
+  sale: { name: '大拍賣', icon: 'coin', days: 10, pop: 60, w: 2, city: 'sells', good: true, text: '售價降到 6 折。' },
+};
+export const EVENT_RULES = { first: 10, gap: [9, 17], max: 2, doctor: 1.5 }; // doctor：每位居民的醫療費
+// 限時訂單。rate：收購價是平常價的幾倍；bonus：全部交齊時額外得到貨款的幾成；grow：那座城鎮增加的人口
+export const ORDER_RULES = { first: 6, gap: [6, 12], max: 3, rate: 1.4, bonus: 0.25, grow: 0.03, slack: [5, 12] };

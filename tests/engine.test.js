@@ -21,7 +21,7 @@ test('建築不能重疊、壓到道路或超出地圖；材料不足不能蓋',
   const s = E.newGame(); fill(s); s.gold = 9999; assert.equal(E.place(s, '木屋', 10, 20), false); assert.equal(E.place(s, '木屋', 12, 10), false); assert.equal(E.place(s, '木屋', 26, 28), false); assert.equal(E.place(s, '木屋', 7, 20), true); s.gold = 0; assert.equal(E.place(s, '木屋', 0, 0), false);
 });
 test('貿易的錢和貨都對得起來', () => {
-  const s = E.newGame(), h = s.ships[0], g0 = s.gold; s.b = []; const e = E.estimate(s, '霧灣', { 鹹魚: 20 }, { 木材: 10 }); s.pop = 20; assert.ok(E.sail(s, h, '霧灣', { 鹹魚: 20 }, { 木材: 10 })); assert.equal(s.st.鹹魚, 20); run(s, 2.1);
+  const s = E.newGame(), h = s.ships[0], g0 = s.gold; s.b = []; s.done = { m0: 1, m1: 1, m2: 1, m3: 1 }; s.ch = 9; const e = E.estimate(s, '霧灣', { 鹹魚: 20 }, { 木材: 10 }); s.pop = 20; assert.ok(E.sail(s, h, '霧灣', { 鹹魚: 20 }, { 木材: 10 })); assert.equal(s.st.鹹魚, 20); run(s, 2.1);
   assert.equal(h.city, null); assert.equal(s.st.木材, 70); assert.ok(Math.abs(s.gold - g0 - (e.inc - e.out)) < 15);
 });
 test('存檔可以原樣讀回，壞存檔會被拒絕', () => { const s = play({ days: 80 }).s, t = E.load(JSON.parse(JSON.stringify(s))); assert.deepEqual(t, s); run(t, 5); for (const x of [null, {}, { v: 1 }, { ...s, lv: 9 }, { ...s, b: [{ k: '城堡' }] }]) assert.equal(E.load(x), null); });
@@ -36,6 +36,17 @@ test('城鎮缺貨時漲價，充足時跌價', () => {
   s.city[c].s.陶器 = k; const p = E.wantRate(s, c, '陶器'); run(s, 20); assert.ok(E.wantRate(s, c, '陶器') > p, '用掉之後應該漲回來');
 });
 test('只有三座城鎮的舊存檔可以接著玩', () => {
-  const s = JSON.parse(JSON.stringify(play({ days: 150 }).s)); delete s.city.翠谷; delete s.city.雪松堡; const old = s.city.鐵岬.pop, t = E.load(s);
-  assert.equal(t.city.鐵岬.pop, old); assert.equal(t.city.翠谷.pop, CITIES.翠谷.pop); run(t, 10); assert.ok(E.names.every(g => t.st[g] >= 0));
+  const s = JSON.parse(JSON.stringify(play({ days: 150 }).s)); delete s.city.翠谷; delete s.city.雪松堡; for (const k of ['ev', 'orders', 'done', 'ch', 'nextEv', 'nextOrd', 'seed']) delete s[k]; s.mission = 9; s.stat = { trips: 9, earned: 5 }; const old = s.city.鐵岬.pop, t = E.load(s);
+  assert.equal(t.city.鐵岬.pop, old); assert.equal(t.city.翠谷.pop, CITIES.翠谷.pop); assert.equal(t.ch, 1); assert.ok(t.seed > 0 && t.nextEv > 100); run(t, 10); assert.ok(E.names.every(g => t.st[g] >= 0));
+});
+test('訂單交齊會付較高的價錢，城鎮人口增加；過期不扣錢', () => {
+  const s = E.newGame(5), c = '霧灣'; s.ch = 9; s.b = []; s.nextEv = s.nextOrd = 999; s.st.鹹魚 = 40; const o = { id: 99, c, g: '鹹魚', n: 20, got: 0, pay: 15, bonus: 80, due: 5 }; s.orders.push({ ...o });
+  const p = s.city[c].pop, plain = E.sellValue(s, c, '鹹魚', 20); assert.equal(Math.round(E.saleValue(s, c, '鹹魚', 20)), 380); assert.ok(380 > plain); E.sail(s, s.ships[0], c, { 鹹魚: 10 }, {}); run(s, 2.1); assert.equal(s.orders[0].got, 10);
+  E.sail(s, s.ships[0], c, { 鹹魚: 10 }, {}); const ev = run(s, 2.1); assert.ok(ev.some(e => e.e === 'orderDone')); assert.equal(s.orders.length, 0); assert.ok(s.city[c].pop > p * 1.02);
+  s.orders.push({ ...o, due: s.day + 1 }); const g = s.gold; run(s, 1.2); assert.equal(s.orders.length, 0); assert.ok(s.gold > g - 5);
+});
+test('事件會影響產量、船速和價格，結束後恢復', () => {
+  const s = E.newGame(5); s.nextEv = s.nextOrd = 999; const m = E.rates(s).make.鹹魚; s.ev.push({ k: 'storm', until: 3 }); assert.equal(E.rates(s).make.鹹魚, m / 2); E.sail(s, s.ships[0], '霧灣', { 鹹魚: 10 }, {}); run(s, 2.5); assert.ok(s.ships[0].city); run(s, 1.5); assert.equal(s.ships[0].city, null); assert.equal(s.ev.length, 0);
+  const p = E.sellValue(s, '霧灣', '陶器', 1); s.ev.push({ k: 'boom', c: '霧灣', g: '陶器', until: 99 }); assert.ok(Math.abs(E.sellValue(s, '霧灣', '陶器', 1) / p - 1.5) < .01);
+  s.ev.push({ k: 'plague', until: 99 }); s.gold = 1000; const q = s.pop; run(s, 1); assert.equal(s.pop, q); assert.ok(E.callDoctor(s)); run(s, 1); assert.ok(s.pop > q);
 });

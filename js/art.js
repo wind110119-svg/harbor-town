@@ -33,6 +33,9 @@ flag:'<path d="M5 3v18" stroke="currentColor" stroke-width="2.200" stroke-lineca
 bell:'<path d="M12 3L22 20H2z" fill="#ffcf4a"/><path d="M12 9v5" stroke="#5a2a00" stroke-width="2.200" stroke-linecap="round"/><circle cx="12" cy="17" r="1.200" fill="#5a2a00"/>'};
 
 export const ic = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+I.storm = '<path d="M6 14a4.500 4.500 0 010-9 6 6 0 0111-1 5 5 0 011 10z" fill="#8aa0ae"/><path d="M8 16l-2 5M13 16l-2 5M18 16l-2 5" stroke="#3b82b5" stroke-width="2.200" stroke-linecap="round"/>';
+I.sun = '<circle cx="12" cy="12" r="5" fill="#f0a92e"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="#f0a92e" stroke-width="2.400" stroke-linecap="round"/>';
+I.order = '<rect x="4" y="3" width="16" height="18" rx="2" fill="#fff0cf"/><path d="M7.500 8h9M7.500 12h9M7.500 16h5" stroke="#a86b41" stroke-width="1.800" stroke-linecap="round"/><circle cx="18" cy="18" r="4" fill="#c23a22"/>';
 I.gear = '<path d="M12 2l2 3 3.500-.8.8 3.500L21.500 10v4l-3.200 2-.8 3.700-3.500-.7-2 3-2-3-3.500.7-.8-3.700L2.500 14v-4l3.200-2.300.8-3.500L10 5z" fill="currentColor"/><circle cx="12" cy="12" r="3.600" fill="#17324a"/>';
 I.pause = '<rect x="6" y="4" width="4.500" height="16" rx="1.500" fill="currentColor"/><rect x="13.500" y="4" width="4.500" height="16" rx="1.500" fill="currentColor"/>';
 I.play = '<path d="M7 4l13 8-13 8z" fill="currentColor"/>';
