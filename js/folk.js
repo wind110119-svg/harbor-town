@@ -72,7 +72,7 @@ export class Folk {
 
 /** 居民正在做什麼 */
 export function doing(s, p) {
-  const job = s.b.find(b => b.id === p.job)?.k;
+  const job = s.b.find(b => b.id === p.job)?.k; if (!job && (p.act === 'gowork' || p.act === 'work')) return '工作的地方拆掉了，正在找新工作'; // 走到一半建築被拆除
   return { fire: '正提水去救火', atfire: '正在救火', home: '在家裡休息', gowork: `正要去${job}上工`, work: `正在${job}工作`, haul: `正把${p.load}搬到港口`, athaul: '在碼頭卸貨', back: '正走回家', market: '正要去市場買東西', atmarket: '在市場買東西', well: '正要去水井提水', atwell: '在水井提水', church: '正要去教堂', atchurch: '在教堂聚會', garden: '正要去花園散步', atgarden: '在花園散步', port: '正要去碼頭看船', atport: '在碼頭看船' }[p.act] || '在城裡走走';
 }
 const SMALL = ['春天的花開了，走在路上心情真好。', '天氣熱，晚上想喝杯啤酒。', '田裡的收成很好，記得多存一點過冬。', '外面好冷，幸好家裡有衣服穿。'];

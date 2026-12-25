@@ -85,6 +85,7 @@ test('居民沿著道路走，不會走進海裡；會說出缺少的東西', as
   const { Folk, route, says, doing } = await import('../js/folk.js'); const { s } = play({ days: 160 }), f = new Folk(), road = v => [6, 13, 20].some(c => Math.abs(v[0] / 26 - c - .5) < .01), row = v => [4, 9, 14, 19, 24].some(r => Math.abs(v[1] / 26 - r - .5) < .01);
   for (const a of s.b) for (const b of s.b) { const w = route(a, b).slice(1, -1); for (let i = 1; i < w.length; i++) { const p = w[i - 1], q = w[i]; assert.ok((p[0] === q[0] && road(p)) || (p[1] === q[1] && row(p)), `${a.k}→${b.k}`); } }
   for (let i = 0; i < 600; i++) f.update(s, .5); assert.equal(f.list.length, Math.ceil(s.pop / 7)); assert.ok(new Set(f.list.map(p => p.act)).size >= 4); assert.ok(f.list.every(p => p.x > 0 && p.x < 27 * 26 && doing(s, p) && says(s, p).length));
+  const w = f.list.find(p => p.job); w.act = 'gowork'; const b = s.b; s.b = b.filter(q => q.id !== w.job); assert.ok(!doing(s, w).includes('undefined')); s.b = b;
   s.miss = ['蔬菜']; assert.ok(says(s, f.list[0])[0][0].includes('蔬菜'));
 });
 test('火災：沒有設施會燒毀，有消防站會撲滅；可以修理', () => {
