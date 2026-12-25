@@ -1,0 +1,32 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, existsSync } from 'node:fs';
+import * as E from '../js/engine.js'; import { play } from './bot.js';
+import { GOODS, BUILDINGS, CITIES, MAX_POP, NEEDS, PORTS } from '../js/data.js';
+const run = (s, days) => { const ev = []; for (let i = 0; i < days / .02; i++) ev.push(...E.step(s, .02)); return ev; };
+const fill = s => { for (const g of E.names) s.st[g] = E.cap(s); };
+test('剛好 20 種商品，每種都有來源和用途', () => {
+  assert.equal(E.names.length, 20);
+  for (const g of E.names) { assert.ok(E.makerOf(g) || E.sellerOf(g), g + ' 沒有來源'); assert.ok(NEEDS.some(n => n.g === g) || Object.values(BUILDINGS).some(b => b.inp?.[g] || b.mat?.[g]) || PORTS.some(p => p?.mat?.[g]), g + ' 沒有用途'); }
+});
+test('供應充足時人口成長到房屋上限，不會超過', () => { const s = E.newGame(); run(s, 40); assert.equal(Math.round(s.pop), 40); });
+test('缺基本商品時人口減少，補貨後恢復', () => {
+  const s = E.newGame(); for (let i = 0; i < 6; i++) { const p = E.findSpot(s, '木屋', 13, 20); E.place(s, '木屋', p.c, p.r, true); } s.pop = 60; s.b = s.b.filter(b => b.k !== '漁寮'); fill(s); s.st.鹹魚 = 0;
+  const ev = run(s, 10); assert.ok(s.pop < 60); assert.ok(ev.some(e => e.e === 'out' && e.g === '鹹魚' && e.basic)); const low = s.pop; fill(s); run(s, 10); assert.ok(s.pop > low);
+});
+test('人口越多，消耗越多', () => { const s = E.newGame(); s.pop = 100; const a = E.rates(s).use.鹹魚; s.pop = 200; assert.ok(Math.abs(E.rates(s).use.鹹魚 - a * 2) < 1e-9); });
+test('週邊城鎮有供應會成長，沒有供應會衰退', () => {
+  const a = E.newGame(), b = E.newGame(); const c = '霧灣', d = CITIES[c]; for (let i = 0; i < 100; i++) { for (const g in d.wants) a.city[c].s[g] = 50; run(a, 1); run(b, 1); }
+  assert.ok(a.city[c].pop > d.pop * 1.3); assert.ok(b.city[c].pop < d.pop); assert.ok(b.city[c].pop >= d.pop * .5);
+});
+test('建築不能重疊、壓到道路或超出地圖；材料不足不能蓋', () => {
+  const s = E.newGame(); fill(s); s.gold = 9999; assert.equal(E.place(s, '木屋', 10, 20), false); assert.equal(E.place(s, '木屋', 12, 10), false); assert.equal(E.place(s, '木屋', 26, 28), false); assert.equal(E.place(s, '木屋', 7, 20), true); s.gold = 0; assert.equal(E.place(s, '木屋', 0, 0), false);
+});
+test('貿易的錢和貨都對得起來', () => {
+  const s = E.newGame(), h = s.ships[0], g0 = s.gold; s.b = []; const e = E.estimate(s, '霧灣', { 鹹魚: 20 }, { 木材: 10 }); s.pop = 20; assert.ok(E.sail(s, h, '霧灣', { 鹹魚: 20 }, { 木材: 10 })); assert.equal(s.st.鹹魚, 20); run(s, 2.1);
+  assert.equal(h.city, null); assert.equal(s.st.木材, 70); assert.ok(Math.abs(s.gold - g0 - (e.inc - e.out)) < 15);
+});
+test('存檔可以原樣讀回，壞存檔會被拒絕', () => { const s = play({ days: 80 }).s, t = E.load(JSON.parse(JSON.stringify(s))); assert.deepEqual(t, s); run(t, 5); for (const x of [null, {}, { v: 1 }, { ...s, lv: 9 }, { ...s, b: [{ k: '城堡' }] }]) assert.equal(E.load(x), null); });
+test('從頭玩可以到 1000 人，途中數值都正常', () => {
+  const { s } = play({ skill: 2, days: 700, onDay: s => { assert.ok(s.gold >= 0 && s.pop <= MAX_POP); for (const g of E.names) assert.ok(s.st[g] >= -1e-6 && s.st[g] <= E.cap(s) + 1e-6, g); } }); assert.ok(s.pop >= 999.5, '只到 ' + s.pop); assert.equal(s.lv, PORTS.length - 1); assert.ok(s.day > 150);
+});
+test('完全不貿易也不會卡死', () => { const { s } = play({ trade: false, days: 200 }); assert.ok(s.pop >= 20); });
+test('離線清單包含所有程式檔案', () => { const sw = readFileSync('sw.js', 'utf8'); for (const f of JSON.parse(sw.match(/FILES = (\[.*?\])/)[1].replaceAll("'", '"'))) if (f !== './') assert.ok(existsSync(f), f); for (const f of ['app', 'art', 'data', 'engine', 'sea', 'town']) assert.ok(sw.includes(`js/${f}.js`)); assert.ok(Object.values(GOODS).every(g => g.icon)); });

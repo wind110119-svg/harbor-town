@@ -1,0 +1,36 @@
+// 用簡單規則玩遊戲，檢查平衡與能不能玩到最後。使用和玩家相同的操作。
+import * as E from '../js/engine.js';
+import { BUILDINGS, NEEDS, PORTS, CITIES, MAX_POP } from '../js/data.js';
+export function play({ days = 3000, skill = 1, trade = true, onDay } = {}) {
+  const s = E.newGame(), log = []; const dt = 0.05; let next = 0;
+  for (let i = 0; i < days / dt; i++) {
+    for (const e of E.step(s, dt)) if (e.e === 'mission') log.push([Math.round(s.day), e.t, Math.round(s.pop)]);
+    if (s.day < next) continue; next = s.day + skill;
+    if (onDay) onDay(s);
+    if (s.pop >= MAX_POP - .5) break;
+    if (trade) for (const h of s.ships) if (!h.city) {
+      let best = null;
+      for (const c in CITIES) if (E.cityOpen(s, c)) {
+        const p = E.suggest(s, c, h); if (E.sum(p.sell) + E.sum(p.buy) < 5) continue;
+        const v = E.estimate(s, c, p.sell, p.buy); let val = v.inc;
+        for (const g in p.buy) val += p.buy[g] * CITIES[c].sells[g][1] * (s.st[g] < E.reserve(s, g) * .4 ? 3 : 1);
+        val /= CITIES[c].days + 1; if (!best || val > best[0]) best = [val, c, p];
+      }
+      if (best) E.sail(s, h, best[1], best[2].sell, best[2].buy);
+    }
+    E.upgradePort(s);
+    if (s.pop > 80) E.buyShip(s);
+    const H = E.housing(s), T = Math.max(H, s.pop) * 1.1, free = E.workers(s) - E.jobs(s);
+    const demand = g => { let d = 0; for (const n of NEEDS) if (n.g === g && T >= n.from * .95) d += n.use * T / 100; for (const k in BUILDINGS) d += (BUILDINGS[k].inp?.[g] || 0) * E.count(s, k) * .9; return d; };
+    let todo = null;
+    for (const k in BUILDINGS) {
+      const b = BUILDINGS[k]; if (!b.out || !E.unlocked(s, k)) continue; let d = demand(b.out[0]);
+      if (k === '伐木場') d = Math.max(d, s.pop > 300 ? 7 : 3); if (k === '磚窯' || k === '採石場') d = Math.max(d, s.pop > 300 ? 3 : 1); if (k === '鐵匠鋪') d = Math.max(d, .5);
+      if (E.count(s, k) * b.out[1] * .97 < d && free >= 4) { todo = k; break; }
+    }
+    const put = k => { const p = E.findSpot(s, k, 13, 20); return p && E.place(s, k, p.c, p.r); };
+    if (todo) put(todo);
+    if (H - s.pop < 8 && H < MAX_POP && !(todo && free >= 4 && s.pop < H - 1)) { if (E.count(s, '木屋') + E.count(s, '磚屋') < 25 && !(E.unlocked(s, '磚屋') && s.st.磚塊 > 60)) put('木屋') || E.upgradeHouse(s); else E.upgradeHouse(s) || (E.count(s, '木屋') + E.count(s, '磚屋') < 30 && put('木屋')); }
+  }
+  return { s, log };
+}

@@ -1,0 +1,148 @@
+// 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
+import { MAP, BUILDINGS, GOODS } from './data.js';
+import { T, I, building, isShed, badge, svgDoc, ground, harbour, ship, tree } from './art.js';
+import { occupied, isRoad, fits, efficiency, NEEDS_BY_NAME } from './engine.js';
+
+const W = MAP.cols * T, H = MAP.rows * T;
+export const BOX = { x: -110, y: -110, w: W + 220, h: H + 440 };
+const COLORS = ['#e2574c', '#3b82b5', '#f0b63d', '#8a62a8', '#fffdf6', '#2f7a4c'];
+const SHIP_COL = ['#e2574c', '#f0b63d', '#3b82b5', '#7a9a54', '#8a62a8'];
+const DOCK_X = 13 * T + 13;
+const BERTH = [[-34, 82, 90], [60, 82, -90], [-34, 158, 90], [60, 158, -90], [-34, 214, 90]];
+
+function raster(body, w, h, k, x = 0, y = 0) {
+  return new Promise((done, fail) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); done({ c, x, y, w, h });
+    };
+    im.onerror = () => fail(new Error('圖片載入失敗'));
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgDoc(body, w, h, x, y));
+  });
+}
+// 固定的假亂數，讓樹木每次都在同樣的位置
+const hash = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
+
+export class Town {
+  constructor(canvas) {
+    this.cv = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.sp = {}; this.view = { x: 13.5 * T, y: 22.5 * T, z: 1 };
+    this.ghost = null; this.sel = null; this.dirty = true; this.clock = 0; this.pad = { top: 0, bottom: 0 }; this.trees = [];
+    for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) if (!isRoad(c, r)) {
+      const d = Math.hypot(c - 13, (r - 21) * .8), p = hash(c, r); if (p < Math.min(.62, d * .045)) this.trees.push({ c, r, x: (c + .3 + hash(r, c) * .4) * T, y: (r + .3 + hash(c + 9, r) * .4) * T, k: Math.floor(hash(c, r + 5) * 4) });
+    }
+    this.men = Array.from({ length: 46 }, (_, i) => {
+      const v = hash(i, 1) > .5, a = v ? MAP.roadCols : MAP.roadRows, near = v ? [1, 0, 2][i % 3] : [3, 4, 2, 1, 0][i % 5];
+      return { v, at: (a[near] + .3 + hash(i, 2) * .4) * T, o: hash(i, 3) * 900, s: (7 + hash(i, 4) * 8), len: v ? 14 * T : 15 * T, col: COLORS[i % 6] };
+    });
+  }
+  async init() {
+    const j = [], add = (n, ...a) => j.push(raster(...a).then(r => this.sp[n] = r));
+    add('ground', ground(MAP, BOX), BOX.w, BOX.h, 2, BOX.x, BOX.y);
+    for (const k in BUILDINGS) { const b = BUILDINGS[k], n = b.house ? 6 : 1; for (let v = 0; v < n; v++) add(k + v, building(k, b.w, b.h, v), b.w * T + 8, b.h * T + 8, 3); }
+    for (const g in GOODS) { add('b_' + g, badge(GOODS[g].icon), 28, 28, 3); add('x_' + g, badge(GOODS[g].icon, '#ff9a7a'), 28, 28, 3); }
+    add('off', badge('pause', '#5b7282'), 28, 28, 3); add('full', badge('box', '#5b7282'), 28, 28, 3);
+    for (let i = 0; i < 4; i++) add('t' + i, tree(18, 18, .75 + i * .13, i !== 1), 42, 42, 3);
+    for (let i = 0; i < 5; i++) add('s' + i, ship(0, 0, 0, SHIP_COL[i], .8), 48, 72, 3, -24, -36);
+    for (let i = 1; i < 5; i++) add('h' + i, harbour(i), 48 * i + 10, 50, 3);
+    await Promise.all(j); this.dirty = true;
+  }
+  resize() {
+    const r = this.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.w = r.width; this.h = r.height; this.d = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d);
+    this.minZ = Math.max(this.w / BOX.w, this.h / BOX.h, .42); this.clamp(); this.dirty = true;
+  }
+  clamp() {
+    const v = this.view; v.z = Math.max(this.minZ, Math.min(2.6, v.z));
+    const hw = this.w / 2 / v.z, hh = this.h / 2 / v.z;
+    const lim = (p, a, b, h) => (b - a < h * 2 ? (a + b) / 2 : Math.max(a + h, Math.min(b - h, p)));
+    v.x = lim(v.x, BOX.x, BOX.x + BOX.w, hw); v.y = lim(v.y, BOX.y, BOX.y + BOX.h, hh);
+  }
+  toWorld(px, py) { const v = this.view; return [(px - this.w / 2) / v.z + v.x, (py - this.h / 2) / v.z + v.y]; }
+  toScreen(x, y) { const v = this.view; return [(x - v.x) * v.z + this.w / 2, (y - v.y) * v.z + this.h / 2]; }
+  /** 移動鏡頭，讓世界座標出現在沒被面板蓋住的區域中央 */
+  focus(x, y) { this.go = { x, y: y - (this.pad.top - this.pad.bottom) / 2 / this.view.z }; }
+  hit(s, x, y) {
+    const b = occupied(s).get(Math.floor(x / T) + ',' + Math.floor(y / T)); if (b) return b;
+    return y > H + 4 && Math.abs(x - DOCK_X) < 150 ? 'port' : null;
+  }
+  shipPos(h, i, D) {
+    const [bx, by, ba] = BERTH[i], x0 = DOCK_X - 13 + bx, y0 = H + by; if (!h.city) return [x0, y0, ba, 1];
+    const edge = Math.min(.12, .5 / D), q = h.t / D, k = q < edge ? q / edge : q > 1 - edge ? (1 - q) / edge : 1; if (k >= 1) return null;
+    const out = q < .5, dir = i % 2 ? 1 : -1; return [x0 + dir * (20 + k * 230), y0 + k * 130, out ? (dir > 0 ? 118 : -118) : (dir > 0 ? -62 : 62), Math.min(1, (1 - k) * 4)];
+  }
+  draw(s, now, days) {
+    const { g, view: v, d, sp } = this; if (!sp.ground) return;
+    if (this.go) { const a = this.go, dx = a.x - v.x, dy = a.y - v.y; v.x += dx * .2; v.y += dy * .2; const px = v.x, py = v.y; this.clamp(); if (Math.abs(dx) + Math.abs(dy) < .6 || (px !== v.x && py !== v.y)) this.go = null; }
+    g.setTransform(d * v.z, 0, 0, d * v.z, d * (this.w / 2 - v.x * v.z), d * (this.h / 2 - v.y * v.z));
+    const x0 = v.x - this.w / 2 / v.z - 60, x1 = v.x + this.w / 2 / v.z + 60, y0 = v.y - this.h / 2 / v.z - 60, y1 = v.y + this.h / 2 / v.z + 60;
+    const seen = (x, y) => x > x0 - 60 && x < x1 && y > y0 - 60 && y < y1, put = (n, x, y, w, h) => { const q = sp[n]; g.drawImage(q.c, x, y, w || q.w, h || q.h); };
+    g.imageSmoothingQuality = 'high'; put('ground', BOX.x, BOX.y);
+    const occ = occupied(s);
+    for (const t of this.trees) if (seen(t.x, t.y) && !occ.has(t.c + ',' + t.r)) { if (this.ghost) g.globalAlpha = .45; put('t' + t.k, t.x - 18, t.y - 18); g.globalAlpha = 1; }
+    const lvS = sp['h' + s.lv]; g.drawImage(lvS.c, DOCK_X + 24, H + 4, lvS.w * .86, lvS.h * .86);
+    // 行人
+    const n = Math.min(this.men.length, Math.ceil(s.pop / 9));
+    for (let i = 0; i < n; i++) { const m = this.men[i], p = (m.o + this.clock * m.s) % (m.len * 2), q = p < m.len ? p : m.len * 2 - p, x = m.v ? m.at : 6 * T + q, y = m.v ? 14.5 * T + q : m.at; if (!seen(x, y)) continue; g.fillStyle = 'rgba(35,67,31,.3)'; g.beginPath(); g.ellipse(x + 1.5, y + 2, 4, 3, 0, 0, 7); g.fill(); g.fillStyle = m.col; g.beginPath(); g.ellipse(x, y, 4, 3, 0, 0, 7); g.fill(); g.fillStyle = '#5a3a26'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); }
+    const run = efficiency(s);
+    for (const b of s.b) {
+      const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; put(b.k + (D.house ? b.id % 6 : 0), x, y);
+      if (this.sel === b.id) { g.strokeStyle = '#ffcf4a'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, D.w * T - 3, D.h * T - 3); }
+    }
+    for (const b of s.b) {
+      const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; const w = D.w * T, h = D.h * T;
+      if (D.house || (isShed(b.k) && !b.stop && run > 0)) { // 煙囪
+        if (D.house && b.id % 2) continue; const cx = x + 5 + (w - 10) * .72, cy = y + 5 + (h - 10) * .24;
+        for (let i = 0; i < 3; i++) { const p = (this.clock * .35 + i / 3 + b.id * .37) % 1; g.fillStyle = `rgba(255,255,255,${(.6 * (1 - p)).toFixed(2)})`; g.beginPath(); g.arc(cx + p * 15, cy - p * 17, 2 + p * 5, 0, 7); g.fill(); }
+      }
+    }
+    for (const b of s.b) {
+      const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!D.out || !seen(x, y)) continue;
+      const n = b.off ? 'off' : b.stop === 'full' ? 'full' : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
+    }
+    const lack = s.miss.filter(m => NEEDS_BY_NAME[m].basic); // 居民頭上顯示缺少的東西
+    if (lack.length) s.b.forEach((b, i) => { if (BUILDINGS[b.k].house && i % 3 === 0) put('x_' + lack[i % lack.length], b.c * T + 13, b.r * T + 6 + Math.sin(now / 300 + i) * 2); });
+    s.ships.forEach((h, i) => { const p = this.shipPos(h, i, days(h)); if (!p) return; const q = sp['s' + i]; g.save(); g.globalAlpha = p[3]; g.translate(p[0], p[1] + Math.sin(now / 700 + i) * 1.2); g.rotate(p[2] * Math.PI / 180); g.drawImage(q.c, -24, -36, 48, 72); g.restore(); });
+    if (this.ghost) {
+      const G = this.ghost, D = BUILDINGS[G.k]; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.4)';
+      for (let r = Math.max(0, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
+      const ok = fits(s, G.k, G.c, G.r, occ), x = G.c * T, y = G.r * T; g.fillStyle = ok ? 'rgba(190,255,140,.85)' : 'rgba(226,87,76,.75)'; g.fillRect(x - 3, y - 3, D.w * T + 6, D.h * T + 6);
+      g.globalAlpha = ok ? 1 : .6; put(G.k + (D.house ? s.nid % 6 : 0), x, y); if (D.out) put('b_' + D.out[0], x + D.w * T / 2 - 13, y + D.h * T / 2 - 13); g.globalAlpha = 1;
+      g.strokeStyle = ok ? '#2b7d3c' : '#c23a22'; g.lineWidth = 3; g.strokeRect(x - 2, y - 2, D.w * T + 4, D.h * T + 4);
+    }
+  }
+  /** 觸控：單指拖曳地圖或建築、兩指縮放、點一下選取 */
+  attach({ tap, ghost }) {
+    const P = new Map(), cv = this.cv; let moved = false, mode = null, vel = [0, 0], off = [0, 0], last = 0;
+    const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture?.(e.pointerId); P.set(e.pointerId, at(e)); this.go = null; this.vel = null;
+      if (P.size === 1) {
+        moved = false; mode = 'pan'; vel = [0, 0]; const G = this.ghost;
+        if (G) { const [x, y] = this.toWorld(...at(e)), D = BUILDINGS[G.k], x0 = G.c * T, y0 = G.r * T; if (x > x0 - 14 && x < x0 + D.w * T + 14 && y > y0 - 14 && y < y0 + D.h * T + 14) { mode = 'ghost'; off = [x - x0, y - y0]; } }
+      } else { mode = 'pinch'; moved = true; }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!P.has(e.pointerId)) return; const a = P.get(e.pointerId), b = at(e), v = this.view;
+      if (P.size === 1) {
+        if (!moved && Math.hypot(b[0] - a[0], b[1] - a[1]) < 7) return; moved = true;
+        if (mode === 'ghost') { const [x, y] = this.toWorld(...b); ghost(Math.round((x - off[0]) / T), Math.round((y - off[1]) / T)); }
+        else { v.x -= (b[0] - a[0]) / v.z; v.y -= (b[1] - a[1]) / v.z; vel = [(b[0] - a[0]) / v.z, (b[1] - a[1]) / v.z]; last = performance.now(); this.clamp(); }
+        P.set(e.pointerId, b);
+      } else if (P.size === 2) {
+        const o = [...P.entries()].find(q => q[0] !== e.pointerId)[1], d0 = Math.hypot(a[0] - o[0], a[1] - o[1]) || 1, d1 = Math.hypot(b[0] - o[0], b[1] - o[1]);
+        const m0 = [(a[0] + o[0]) / 2, (a[1] + o[1]) / 2], m1 = [(b[0] + o[0]) / 2, (b[1] + o[1]) / 2], w = this.toWorld(...m0); v.z = Math.max(this.minZ, Math.min(2.6, v.z * d1 / d0));
+        v.x = w[0] - (m1[0] - this.w / 2) / v.z; v.y = w[1] - (m1[1] - this.h / 2) / v.z; this.clamp(); P.set(e.pointerId, b);
+      }
+      this.dirty = true;
+    });
+    const up = e => {
+      if (!P.delete(e.pointerId) || P.size) return; if (mode === 'pan' && performance.now() - last < 60) this.vel = vel; mode = null; this.dirty = true;
+    };
+    // 用 click 而不是 pointerup 開面板，不然同一下點擊會落在剛出現的面板上
+    cv.addEventListener('click', e => { if (!moved) tap(...this.toWorld(...at(e))); });
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); const w = this.toWorld(...at(e)), v = this.view; v.z *= Math.exp(-e.deltaY * .0015); this.clamp(); const p = at(e); v.x = w[0] - (p[0] - this.w / 2) / v.z; v.y = w[1] - (p[1] - this.h / 2) / v.z; this.clamp(); this.dirty = true; }, { passive: false });
+  }
+  glide() { if (!this.vel) return false; const v = this.view; v.x -= this.vel[0]; v.y -= this.vel[1]; this.vel = this.vel.map(q => q * .92); this.clamp(); if (Math.hypot(...this.vel) < .2) this.vel = null; return true; }
+}

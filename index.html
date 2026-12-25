@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>海港商會</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="description" content="建造海港城鎮，讓人口從 20 人成長到 1000 人。">
+<meta name="theme-color" content="#9fcb63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="海港商會">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/huninn.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="map" aria-label="城鎮地圖"></canvas>
+<div id="page"></div>
+<div id="hud"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="side"></div>
+<div id="nav"></div>
+<div id="shade" data-a="close" hidden></div>
+<div id="sheet" role="dialog" hidden></div>
+<div id="boot">載入中</div>
+<script type="module" src="js/app.js"></script>
+<noscript>請開啟 JavaScript 才能玩。</noscript>
+</body>
+</html>

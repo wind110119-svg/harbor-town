@@ -1,0 +1,11 @@
+{
+  "id": "./", "name": "海港商會", "short_name": "海港商會", "lang": "zh-Hant",
+  "description": "建造海港城鎮，讓人口從 20 人成長到 1000 人。",
+  "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
+  "background_color": "#2a99a9", "theme_color": "#9fcb63", "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

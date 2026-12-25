@@ -1,0 +1,130 @@
+// 所有圖示與俯視圖都用 SVG 字串畫，沒有外部圖片。
+export const I = {
+fish:'<path d="M3 12c4-6 11-6 15-1l4-4v10l-4-4c-4 5-11 5-15-1z" fill="#6db3c6"/><circle cx="8" cy="11" r="1.3" fill="#12344a"/><path d="M12 8.5c1.6 2 1.6 5 0 7" stroke="#3f8298" stroke-width="1.4" fill="none"/>',
+cloth:'<rect x="3" y="7" width="15" height="11" rx="2.5" fill="#d95f7c"/><path d="M3 11h15M3 14.5h15" stroke="#f6b9c6" stroke-width="1.5"/><ellipse cx="18" cy="12.500" rx="3.200" ry="5.500" fill="#f08ba2"/><ellipse cx="18" cy="12.500" rx="1.200" ry="2.200" fill="#a63e58"/>',
+wood:'<rect x="2" y="12" width="16" height="7" rx="3.500" fill="#9a6338"/><circle cx="18" cy="15.500" r="3.500" fill="#eac68f"/><circle cx="18" cy="15.500" r="1.400" fill="#b98450"/><rect x="4" y="5" width="14" height="7" rx="3.500" fill="#b2773f"/><circle cx="18" cy="8.500" r="3.500" fill="#f3d6a4"/><circle cx="18" cy="8.500" r="1.400" fill="#b98450"/>',
+furn:'<path d="M6 3h3v18H6zM15 13h3v8h-3z" fill="#9a6338"/><rect x="6" y="11.500" width="12.500" height="3.400" rx="1.200" fill="#d3954f"/><rect x="6" y="4" width="3" height="8" fill="#d3954f"/>',
+
+veg:'<path d="M12 9c5 0 5 12 0 13-5-1-5-13 0-13z" fill="#f08a3c"/><path d="M9.500 13h3M11 17h3" stroke="#c9641c" stroke-width="1.300"/><path d="M12 10C7 9 6 4 8 2c2 1 3 3 4 7 0-5 1-7 3-7.500 2 2 1 6.500-3 8.500z" fill="#4f9a43"/>',
+bread:'<path d="M2.500 13c0-6 4-8 9.500-8s9.500 2 9.500 8c0 4-2 6-9.500 6s-9.500-2-9.500-6z" fill="#d18b3f"/><path d="M4 12c0-4 3-5.500 8-5.500s8 1.500 8 5.500" fill="#e9b061"/><path d="M8 8l1.500 4M12 7.500l1.500 4M16 8l1.500 4" stroke="#fff0cf" stroke-width="1.600" stroke-linecap="round"/>',
+shirt:'<path d="M8 3L2 7l2.500 4.500L7 10v11h10V10l2.500 1.500L22 7l-6-4c-1 2.500-7 2.500-8 0z" fill="#8a62a8"/><path d="M8 3c1 2.500 7 2.500 8 0" stroke="#d9bff0" stroke-width="1.600" fill="none"/><path d="M12 7v14" stroke="#6b4688" stroke-width="1.200"/>',
+pot:'<path d="M8 3h8v3c4 2 5 5 5 8 0 5-4 7.500-9 7.500S3 19 3 14c0-3 1-6 5-8z" fill="#cf7d45"/><path d="M4 11.500h16" stroke="#fff0cf" stroke-width="2.200" stroke-dasharray="2.500 1.800"/><rect x="7" y="2.500" width="10" height="2.600" rx="1.300" fill="#a65a2a"/>',
+beer:'<path d="M16 9h3.500c2.500 0 2.500 8 0 8H16" stroke="#b97508" stroke-width="2.200" fill="none"/><rect x="5" y="7" width="12" height="14" rx="2" fill="#f0a92e"/><path d="M8.500 11v7M12.500 11v7" stroke="#c97d10" stroke-width="1.600" stroke-linecap="round"/><path d="M4 8c-1-4 3-5 4.500-3.500C10 1.500 14 2 14.500 4.500 17.500 3.500 19 6.500 17.500 9H5z" fill="#fff"/><path d="M4 8c-1-4 3-5 4.500-3.500C10 1.500 14 2 14.500 4.500 17.500 3.500 19 6.500 17.500 9H5z" fill="none" stroke="#c8d4da" stroke-width=".8"/>',
+cheese:'<path d="M2 14L15 4c4 1 7 5 7 10z" fill="#ffdf7a"/><path d="M2 14h20v6H2z" fill="#f2b632"/><circle cx="8" cy="17" r="1.500" fill="#c98a12"/><circle cx="15" cy="16.500" r="1.900" fill="#c98a12"/><circle cx="14" cy="10" r="1.500" fill="#e0a52a"/>',
+wine:'<path d="M9.500 2h5v6c3 2 3.500 4 3.500 6v7c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1v-7c0-2 .5-4 3.500-6z" fill="#7a2440"/><rect x="6" y="13" width="12" height="5.500" fill="#fff0cf"/><rect x="9.500" y="2" width="5" height="3" fill="#d95f7c"/>',
+spice:'<path d="M4 12h16c0 5-3 9-8 9s-8-4-8-9z" fill="#3b82b5"/><path d="M5 12c1-5 4-8 7-8s6 3 7 8z" fill="#e2574c"/><circle cx="10" cy="9" r="1" fill="#ffcf4a"/><circle cx="13.500" cy="7.500" r="1" fill="#ffcf4a"/><circle cx="14.500" cy="10.300" r="1" fill="#ffcf4a"/><path d="M4 12h16" stroke="#17324a" stroke-width="1.600"/>',
+stone:'<path d="M3 17l3-8 6-3 7 3 3 8-4 4H6z" fill="#a9a89e"/><path d="M6 9l6-3 7 3-6 3z" fill="#d6d3c8"/><path d="M13 12l6-3 3 8-4 4z" fill="#85847b"/>',
+brick:'<rect x="2" y="13" width="9.500" height="6.500" rx="1" fill="#c9553b"/><rect x="12.500" y="13" width="9.500" height="6.500" rx="1" fill="#b5432b"/><rect x="7" y="5.500" width="10" height="6.500" rx="1" fill="#df6f52"/>',
+tool:'<rect x="10.700" y="8" width="3.400" height="14" rx="1.600" fill="#a86b41"/><path d="M4 4h12c3 0 5 2 5.500 5-2-1.500-3.500-1.500-5.500-1V10H8V8H4z" fill="#6f7f8a"/>',
+glass:'<rect x="4" y="3" width="16" height="18" rx="1.500" fill="#9fdce6"/><path d="M7 14l7-9M10 18l8-10.500" stroke="#fff" stroke-width="2" stroke-linecap="round"/><rect x="4" y="3" width="16" height="18" rx="1.500" fill="none" stroke="#4f9fb0" stroke-width="1.800"/>',
+wheat:'<path d="M12 22V8" stroke="#b98420" stroke-width="1.800"/><g fill="#efbf3f"><ellipse cx="12" cy="4.500" rx="2.200" ry="3.400"/><ellipse cx="8" cy="8.500" rx="2" ry="3.300" transform="rotate(-35 8 8.500)"/><ellipse cx="16" cy="8.500" rx="2" ry="3.300" transform="rotate(35 16 8.500)"/><ellipse cx="8" cy="13.500" rx="2" ry="3.300" transform="rotate(-35 8 13.500)"/><ellipse cx="16" cy="13.500" rx="2" ry="3.300" transform="rotate(35 16 13.500)"/></g>',
+wool:'<g fill="#dfe5e8"><circle cx="8" cy="10" r="5"/><circle cx="15" cy="9" r="5.300"/><circle cx="17.500" cy="14.500" r="4.500"/><circle cx="7" cy="15.500" r="4.700"/><circle cx="12.500" cy="16.500" r="5"/></g><path d="M8 11c2-3 6-2 6 1s-4 3-4 1M14 16c1 2 4 1 4-1" stroke="#9fb0b8" stroke-width="1.500" fill="none" stroke-linecap="round"/>',
+clay:'<path d="M2 19c0-4 3-5 4-8 1.500-4 6-6 9-3 2 2 2 4 4 6 2 1.500 3 3 3 5z" fill="#b5764c"/><path d="M8 11c1.500-2.500 4-3.500 6-1.500" stroke="#dba57c" stroke-width="2" fill="none" stroke-linecap="round"/>',
+iron:'<path d="M5 13h10l3 7H2z" fill="#6f7f8a"/><path d="M5 13h10l1 2.400H4z" fill="#a5b3bc"/><path d="M11 5h8l3 7h-6l-1-1.500H9z" fill="#5a6974"/><path d="M11 5h8l1 2.400H10z" fill="#93a3ad"/>',
+coin:'<circle cx="12" cy="12" r="9" fill="#e09a1b"/><circle cx="12" cy="11.300" r="8" fill="#ffcf4a"/><path d="M12 6.500v9.600M9 9.500c0-2.500 6-2.500 6 0" stroke="#b97508" stroke-width="1.700" fill="none" stroke-linecap="round"/><path d="M8 12.500c.3 4.400 7.700 4.400 8 0" stroke="#b97508" stroke-width="1.700" fill="none" stroke-linecap="round"/>',
+pop:'<circle cx="8" cy="8" r="3.600" fill="#ffd9ae"/><path d="M1.500 20c0-9 13-9 13 0z" fill="#e2574c"/><circle cx="17" cy="9.500" r="3" fill="#f2c39b"/><path d="M12.500 20c0-7 9.500-7 9.500 0z" fill="#3b82b5"/>',
+happy:'<circle cx="12" cy="12" r="9.500" fill="#7ccb6b"/><circle cx="8.700" cy="10" r="1.400" fill="#1d4a2a"/><circle cx="15.300" cy="10" r="1.400" fill="#1d4a2a"/><path d="M7.500 14c2 3.500 7 3.500 9 0" stroke="#1d4a2a" stroke-width="1.800" fill="none" stroke-linecap="round"/>',
+sad:'<circle cx="12" cy="12" r="9.500" fill="#ff9a7a"/><circle cx="8.700" cy="10" r="1.400" fill="#5a1d10"/><circle cx="15.300" cy="10" r="1.400" fill="#5a1d10"/><path d="M7.500 16.500c2-3.500 7-3.500 9 0" stroke="#5a1d10" stroke-width="1.800" fill="none" stroke-linecap="round"/>',
+town:'<path d="M3 12l6-6 6 6v8H3z" fill="currentColor"/><path d="M12 8l4-4 6 6v10h-5v-9z" fill="currentColor" opacity=".6"/>',
+build:'<path d="M4 4h9l3 3-2.500 2.500L12 8H4z" fill="currentColor"/><rect x="7.500" y="8" width="3.400" height="13" rx="1.200" fill="currentColor" opacity=".7"/>',
+sail:'<path d="M12 2v13H4zM13.500 5v10H20z" fill="currentColor"/><path d="M2.500 16.500h19L18.500 21h-13z" fill="currentColor" opacity=".75"/>',
+box:'<path d="M3 9l9-5 9 5v11H3z" fill="currentColor" opacity=".6"/><rect x="7" y="11" width="10" height="9" fill="currentColor"/>',
+flag:'<path d="M5 3v18" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="M6 4h13l-3 4 3 4H6z" fill="currentColor"/>',
+bell:'<path d="M12 3L22 20H2z" fill="#ffcf4a"/><path d="M12 9v5" stroke="#5a2a00" stroke-width="2.200" stroke-linecap="round"/><circle cx="12" cy="17" r="1.200" fill="#5a2a00"/>'};
+
+export const ic = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+I.gear = '<path d="M12 2l2 3 3.500-.8.8 3.500L21.500 10v4l-3.200 2-.8 3.700-3.500-.7-2 3-2-3-3.500.7-.8-3.700L2.500 14v-4l3.200-2.300.8-3.500L10 5z" fill="currentColor"/><circle cx="12" cy="12" r="3.600" fill="#17324a"/>';
+I.pause = '<rect x="6" y="4" width="4.500" height="16" rx="1.500" fill="currentColor"/><rect x="13.500" y="4" width="4.500" height="16" rx="1.500" fill="currentColor"/>';
+I.play = '<path d="M7 4l13 8-13 8z" fill="currentColor"/>';
+I.x = '<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/>';
+I.ok = '<path d="M4 13l6 6L21 5" stroke="currentColor" stroke-width="3.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+I.arrow = '<path d="M3 12h16M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+I.worker = '<circle cx="12" cy="9" r="4.500" fill="#ffd9ae"/><path d="M4 22c0-11 16-11 16 0z" fill="#3b82b5"/><path d="M6.500 8.500c0-7 11-7 11 0z" fill="#ffcf4a"/><rect x="5" y="7.600" width="14" height="2" rx="1" fill="#d79d17"/>';
+
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const sh=(x,y,w,h,r=3)=>`<rect x="${x+4}" y="${y+5}" width="${w}" height="${h}" rx="${r}" fill="#23431f" opacity=".28"/>`;
+const tint=(h,k)=>{const n=parseInt(h.slice(1),16);const f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
+export function roof(x,y,w,h,col,o={}){const v=o.v??h>w;let s=`${o.ns?'':sh(x,y,w,h)}`;const L=tint(col,.14),D=tint(col,-.16),dd=tint(col,-.3);
+if(v){s+=`<rect x="${x}" y="${y}" width="${w/2}" height="${h}" fill="${L}"/><rect x="${x+w/2}" y="${y}" width="${w/2}" height="${h}" fill="${D}"/>`;for(let i=1;i<w/2/6;i++)s+=`<path d="M${x+i*6} ${y}v${h}M${x+w-i*6} ${y}v${h}" stroke="${dd}" stroke-width=".8" opacity=".35"/>`;s+=`<rect x="${x+w/2-1.5}" y="${y-1}" width="3" height="${h+2}" fill="${dd}"/>`}
+else{s+=`<rect x="${x}" y="${y}" width="${w}" height="${h/2}" fill="${L}"/><rect x="${x}" y="${y+h/2}" width="${w}" height="${h/2}" fill="${D}"/>`;for(let i=1;i<h/2/6;i++)s+=`<path d="M${x} ${y+i*6}h${w}M${x} ${y+h-i*6}h${w}" stroke="${dd}" stroke-width=".8" opacity=".35"/>`;s+=`<rect x="${x-1}" y="${y+h/2-1.5}" width="${w+2}" height="3" fill="${dd}"/>`}
+s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${dd}" stroke-width="1.2"/>`;
+if(!o.nc){const cx=x+w*.72,cy=y+h*.24;s+=`<rect x="${cx-3.500}" y="${cy-3.500}" width="7" height="7" fill="#8d5a4d"/><rect x="${cx-1.800}" y="${cy-1.800}" width="3.600" height="3.600" fill="#3b2a28"/>`;if(!o.cold)s+=`<circle cx="${cx+4}" cy="${cy-5}" r="3.500" fill="#fff" opacity=".75"/><circle cx="${cx+9}" cy="${cy-10}" r="5" fill="#fff" opacity=".5"/><circle cx="${cx+16}" cy="${cy-15}" r="6.500" fill="#fff" opacity=".28"/>`}return s}
+export function tree(x,y,k=1,pine){const a=pine?['#2f7a4c','#3f935c','#55aa6e']:['#5d9e3c','#76b84c','#93cf62'];const r=11*k;return`<ellipse cx="${x+4}" cy="${y+5}" rx="${r}" ry="${r}" fill="#23431f" opacity=".26"/>`+(pine?[1,.68,.36].map((q,i)=>`<path d="${Array.from({length:16},(_,j)=>{const an=j*Math.PI/8,rad=r*q*(j%2?.74:1.05);return(j?'L':'M')+(x+Math.cos(an)*rad).toFixed(1)+' '+(y+Math.sin(an)*rad).toFixed(1)}).join('')}Z" fill="${a[i]}"/>`).join(''):`<circle cx="${x}" cy="${y}" r="${r}" fill="${a[0]}"/><circle cx="${x-r*.12}" cy="${y-r*.12}" r="${r*.8}" fill="${a[1]}"/><circle cx="${x-r*.3}" cy="${y-r*.32}" r="${r*.42}" fill="${a[2]}"/>`)}
+export const ship=(x,y,a,col,k=1)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})"><path d="M0 -40C17 -20 17 14 12 34H-12C-17 14 -17 -20 0 -40Z" fill="none" stroke="#fff" stroke-width="7" opacity=".45"/><path d="M4 -34C20 -16 20 16 16 38H-8C-13 16 -13 -16 4 -34Z" fill="#0d4a5c" opacity=".35"/><path d="M0 -38C15 -20 15 14 11 32H-11C-15 14 -15 -20 0 -38Z" fill="#8f5a37"/><path d="M0 -31C10.500 -17 11 12 8 28H-8C-11 12 -10.500 -17 0 -31Z" fill="#d9ae78"/><path d="M-8 18H8V28H-8Z" fill="#a86b41"/><path d="M-9 -20H9M-10 -8H10M-10 4H10" stroke="#b98a55" stroke-width=".8"/><path d="M-19 -9Q0 -23 19 -9Q0 -15 -19 -9Z" fill="#fffaf0"/><path d="M-19 -9Q0 -23 19 -9L18 -7Q0 -17 -18 -7Z" fill="#fffaf0"/><path d="M-12 -12.500Q0 -20 12 -12.500L11 -10Q0 -16.500 -11 -10Z" fill="${col}"/><path d="M-15 11Q0 -1 15 11L14 13.500Q0 4 -14 13.500Z" fill="#fffaf0"/><circle cy="-8" r="2" fill="#5b3b28"/><circle cy="12" r="2" fill="#5b3b28"/></g>`;
+
+export const T = 26; // 一格的大小
+const TONE = { 麵包坊: '#c98a4b', 啤酒坊: '#7a9a54', 織布坊: '#a65c86', 裁縫鋪: '#8a62a8', 磚窯: '#b5533c', 陶坊: '#cf7d45', 鐵匠鋪: '#59646c', 家具坊: '#6a9a52', 漁寮: '#4c93a6' };
+const HOUSE = ['#df6248', '#e58a40', '#d4553c'];
+export const isShed = k => !!TONE[k];
+
+/** 一棟建築的俯視圖，左上角是 (0,0)，大小 w×h 格 */
+export function building(k, w, h, v = 0) {
+  const W = w * T, H = h * T; let s = '';
+  if (k === '木屋' || k === '磚屋') {
+    const br = k === '磚屋', side = v % 2;
+    s = roof(5, 5, 42, 42, br ? ['#5d7f99', '#6b7fa8', '#4f7f86'][v % 3] : HOUSE[v % 3], { v: !side, cold: true }) + `<rect x="${side ? 22 : 2}" y="${side ? 47 : 22}" width="${side ? 8 : 3}" height="${side ? 3 : 8}" fill="#e9d6ad"/>`;
+    if (br) s += `<rect x="11" y="33" width="7" height="7" fill="#bfe8ee" stroke="#33485a" stroke-width="1"/>`;
+    return s;
+  }
+  if (TONE[k]) return roof(4, 4, W - 8, H - 8, TONE[k], { cold: true });
+  if (k === '採石場') {
+    s = `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="13" fill="#b9b5a6"/><rect x="9" y="8" width="${W - 18}" height="${H - 16}" rx="10" fill="#a19d90"/><rect x="19" y="15" width="${W - 38}" height="${H - 30}" rx="7" fill="#89867b"/>`;
+    for (const q of [[8, 33, 13], [57, 34, 12], [59, 6, 11], [10, 7, 10]]) s += `<rect x="${q[0] + 2}" y="${q[1] + 3}" width="${q[2]}" height="${q[2] * .8}" fill="#3a3a34" opacity=".3"/><rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[2] * .8}" rx="1.500" fill="#dad7cb"/>`;
+    return s;
+  }
+  if (k === '牧場') {
+    s = `<rect x="4" y="4" width="${W - 8}" height="${H - 8}" rx="4" fill="#b5da78" stroke="#9a6b42" stroke-width="2.500"/>`;
+    for (let i = 0; i <= 6; i++) s += `<circle cx="${4 + i * 16}" cy="4" r="2.200" fill="#7a5036"/><circle cx="${4 + i * 16}" cy="${H - 4}" r="2.200" fill="#7a5036"/>`;
+    for (const q of [[17, 15], [33, 36], [74, 14], [88, 33], [15, 35], [70, 38], [34, 13]]) s += `<ellipse cx="${q[0] + 2}" cy="${q[1] + 3}" rx="7" ry="5" fill="#23431f" opacity=".22"/><ellipse cx="${q[0]}" cy="${q[1]}" rx="7" ry="5" fill="#fffdf6"/><circle cx="${q[0] + 7}" cy="${q[1] - 1}" r="2.600" fill="#4a4038"/>`;
+    return s;
+  }
+  if (k === '麥田') {
+    s = `<rect x="3" y="3" width="${W - 6}" height="${H - 6}" rx="4" fill="#c99b3c"/>`;
+    for (let i = 0; i < 9; i++) { const x = 6 + i * 7.6; s += `<rect x="${x}" y="6" width="5" height="${H - 12}" rx="2.500" fill="#f2cb55"/><path d="M${x + 2.5} 8v${H - 16}" stroke="#d9a933" stroke-width="1.400" stroke-dasharray="2.500 3"/>`; }
+    return s;
+  }
+  if (k === '菜園') {
+    s = `<rect x="4" y="4" width="${W - 8}" height="${H - 8}" rx="4" fill="#8d6240"/>`;
+    for (let i = 0; i < 4; i++) { s += `<rect x="7" y="${8 + i * 10}" width="${W - 14}" height="6.500" rx="3" fill="#a77a52"/>`; for (let j = 0; j < 7; j++) s += `<circle cx="${12 + j * 9}" cy="${11 + i * 10}" r="3.800" fill="${i % 2 ? '#4f9a43' : '#79bd4c'}"/>` + (i % 2 ? `<circle cx="${12 + j * 9}" cy="${11 + i * 10}" r="1.500" fill="#f08a3c"/>` : ''); }
+    return s;
+  }
+  if (k === '黏土坑') return `<rect x="3" y="4" width="72" height="44" rx="18" fill="#c58d62"/><rect x="11" y="10" width="56" height="32" rx="14" fill="#ab7049"/><rect x="21" y="16" width="38" height="20" rx="10" fill="#935c3a"/><ellipse cx="22" cy="34" rx="9" ry="5" fill="#6fb4bb"/>`;
+  if (k === '伐木場') {
+    s = roof(4, 4, 44, H - 8, '#8a6848', { v: false, cold: true });
+    for (let i = 0; i < 7; i++) s += `<rect x="53" y="${8 + i * 5.2}" width="21" height="4.400" rx="2.200" fill="${i % 2 ? '#b2773f' : '#9a6338'}"/><circle cx="73" cy="${10.2 + i * 5.2}" r="2.100" fill="#eac68f"/>`;
+    return s;
+  }
+  return '';
+}
+export const badge = (n, tone = '#fff') => `<circle cx="13" cy="14.500" r="11.500" fill="#17324a" opacity=".3"/><circle cx="13" cy="13" r="11.500" fill="${tone}"/><g transform="translate(5 5) scale(.667)" color="#fff">${I[n]}</g>`;
+export const svgDoc = (body, w, h, x = 0, y = 0) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${body}</svg>`;
+
+/** 地面、道路、海岸與碼頭 */
+export function ground(m, box) {
+  seed = 11; const R = rnd, W = m.cols * T, H = m.rows * T; let s = '';
+  s += `<defs><pattern id="gr" width="78" height="78" patternUnits="userSpaceOnUse"><rect width="78" height="78" fill="#9fcb63"/><path d="M8 14q2-5 4 0M50 30q2-5 4 0M24 58q2-5 4 0M64 66q2-5 4 0M40 8q2-5 4 0" stroke="#7fb04a" stroke-width="1.600" fill="none" stroke-linecap="round"/></pattern></defs><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="url(#gr)"/>`;
+  for (let i = 0; i < 14; i++) { const r = 50 + R() * 50; s += `<ellipse cx="${R() * W}" cy="${R() * H}" rx="${r}" ry="${r * .6}" fill="#8fbd55" opacity=".45"/>`; }
+  const y0 = H + 62, L = box.x - 20, Q = box.x + box.w + 20, bottom = box.y + box.h + 20;
+  const coast = k => { let p = `M${L} ${y0 + k}`; for (let x = L, i = 0; x < Q; x += 90, i++) p += `Q${x + 45} ${y0 + k + (i % 2 ? 13 : -13)} ${x + 90} ${y0 + k}`; return p + `V${bottom}H${L}Z`; };
+  for (const [k, c] of [[-44, '#f1dba4'], [-6, '#e3cd92'], [-1, '#fff'], [3, '#7fdccd'], [25, '#4fc0c2'], [55, '#35a9b3'], [100, '#2a99a9']]) s += `<path d="${coast(k)}" fill="${c}"/>`;
+  for (let i = 0; i < 26; i++) s += `<path d="M${(box.x + R() * box.w).toFixed(0)} ${(y0 + 60 + R() * (bottom - y0 - 90)).toFixed(0)}q7-6 14 0t14 0" stroke="#fff" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>`;
+  const roads = [...m.roadCols.map(c => [c * T + 2, box.y - 10, T - 4, (c === 13 ? H + 40 : m.roadRows.at(-1) * T + T - 2) - box.y + 10]), ...m.roadRows.map(r => [box.x - 10, r * T + 3, box.w + 20, T - 6])];
+  s += roads.map(q => `<rect x="${q[0] - 1.5}" y="${q[1] - 1.5}" width="${q[2] + 3}" height="${q[3] + 3}" rx="6" fill="#cdb078"/>`).join('') + roads.map(q => `<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="5" fill="#e2c78f"/>`).join('');
+  for (let i = 0; i < 160; i++) { const q = roads[Math.floor(R() * roads.length)]; s += `<circle cx="${(q[0] + 3 + R() * (q[2] - 6)).toFixed(1)}" cy="${(q[1] + 3 + R() * (q[3] - 6)).toFixed(1)}" r="${(.9 + R()).toFixed(1)}" fill="#c4a56c"/>`; }
+  const wx = 13.5 * T, wy = 19.5 * T;
+  s += `<circle cx="${wx}" cy="${wy}" r="22" fill="#cdb078"/><circle cx="${wx}" cy="${wy}" r="20.500" fill="#e2c78f"/><circle cx="${wx + 3}" cy="${wy + 4}" r="9" fill="#23431f" opacity=".25"/><circle cx="${wx}" cy="${wy}" r="9" fill="#a9a79d"/><circle cx="${wx}" cy="${wy}" r="5.500" fill="#3c97a8"/><path d="M${wx - 9} ${wy}h18" stroke="#7a5036" stroke-width="2.500"/>`;
+  // 碼頭
+  const pk = (x, y, w, h) => { let q = `<rect x="${x + 4}" y="${y + 5}" width="${w}" height="${h}" fill="#0d4a5c" opacity=".3"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#cf9c66"/>`; for (let i = 1; i < (h > w ? h : w) / 7; i++) q += h > w ? `<path d="M${x} ${y + i * 7}h${w}" stroke="#9a6b42"/>` : `<path d="M${x + i * 7} ${y}v${h}" stroke="#9a6b42"/>`; return q; };
+  const dx = 13 * T + 1; s += pk(dx, H + 34, 24, 190) + pk(dx - 62, H + 104, 62, 16) + pk(dx + 24, H + 104, 62, 16) + pk(dx - 62, H + 180, 62, 16) + pk(dx + 24, H + 180, 62, 16);
+  for (const q of [[0, 60], [24, 60], [0, 150], [24, 150], [0, 224], [24, 224], [-62, 104], [-62, 120], [86, 104], [86, 120], [-62, 180], [-62, 196], [86, 180], [86, 196]]) s += `<circle cx="${dx + q[0]}" cy="${H + q[1]}" r="3.600" fill="#6b4630"/>`;
+  for (const q of [[4, 50], [13, 57], [-40, 108], [52, 184]]) s += `<rect x="${dx + q[0]}" y="${H + q[1]}" width="9" height="9" fill="#b77f49" stroke="#7a5036"/><path d="M${dx + q[0]} ${H + q[1]}l9 9m0-9l-9 9" stroke="#7a5036" stroke-width=".8"/>`;
+  // 地圖外圍的樹林
+  for (let i = 0; i < 330; i++) {
+    const x = box.x + R() * box.w, y = box.y + R() * (H + 10 - box.y); if (x > -12 && x < W + 12 && y > -12) continue;
+    if (roads.some(q => x > q[0] - 12 && x < q[0] + q[2] + 12 && y > q[1] - 12 && y < q[1] + q[3] + 12)) continue;
+    s += tree(x, y, .8 + R() * .5, R() > .25);
+  }
+  return s;
+}
+/** 港務所，等級越高倉庫越多 */
+export const harbour = lv => { let s = ''; const g = []; for (let i = 0; i < lv; i++) g.push([i * 48, '#2f6c8c']); for (const q of g) s += roof(q[0] + 4, 4, 42, 38, q[1], { nc: true, v: true }); return s + `<circle cx="25" cy="23" r="12" fill="#fff"/><g transform="translate(16.500 14) scale(.71)" color="#2f6c8c">${I.sail}</g>`; };

@@ -1,0 +1,22 @@
+// 航海圖。城鎮越大，畫面上的房子越多。
+import { CITIES } from './data.js';
+import { ic } from './art.js';
+import { cityOpen } from './engine.js';
+const LAND = { 鐵岬: 'M-10 -90H112V-10C140 40 175 62 160 108C150 142 104 138 86 172C70 204 34 196 -10 214Z', 金沙港: 'M403 60C372 52 340 70 326 104C314 136 336 152 330 186C326 216 356 232 403 226Z', 霧灣: 'M-10 300C34 290 66 306 78 340C92 376 70 398 44 412C24 424 6 420 -10 424Z', home: 'M403 338C360 326 300 340 282 374C262 410 296 428 290 462C286 500 340 520 403 512Z' };
+const AT = { 鐵岬: [92, 140], 金沙港: [338, 126], 霧灣: [62, 332] }, HOME = [338, 398], ROOF = { 鐵岬: '#4c87a8', 金沙港: '#e8b23d', 霧灣: '#8a62a8', home: '#e0634a' };
+const ROUTE = { 鐵岬: 'M278 408C226 380 236 236 158 150', 金沙港: 'M284 380C250 320 260 230 316 170', 霧灣: 'M276 420C214 428 150 400 92 366' };
+const SPOT = [[-16, 7], [2, -3], [18, 8], [-32, 0], [34, -1], [-14, -11], [18, -12]], COL = ['#e2574c', '#f0b63d', '#3b82b5', '#7a9a54', '#8a62a8'];
+const huts = (n, c) => SPOT.slice(0, n).sort((a, b) => a[1] - b[1]).map(h => `<g transform="translate(${h})"><rect x="-7" y="-2" width="14" height="11" fill="#fff3dc"/><path d="M-10 -1L0 -11 10 -1z" fill="${c}"/><rect x="-2" y="3" width="4" height="6" fill="#5b3b28"/></g>`).join('');
+const pine = (x, y) => `<path d="M${x} ${y}l7 16h-14zM${x} ${y + 7}l8 16h-16z" fill="#4ba268"/>`;
+const mount = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-22 18L0 -20 22 18z" fill="#9aa39b"/><path d="M0 -20l8 14-8 -3-7 4z" fill="#fff"/><path d="M0 -20L22 18H4z" fill="#7f8a84"/></g>`;
+const boat = (x, y, c, f) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${f ? -1 : 1} 1)"><ellipse cy="10" rx="21" ry="5" fill="#fff" opacity=".55"/><path d="M-18 1h36l-7 11h-22z" fill="#8f5a37"/><path d="M-18 1h36l-2 3h-32z" fill="#e9d6ad"/><path d="M-1 -26v25h-14zM2 -21v20h12z" fill="#fff"/><path d="M-1 -17l0 6-6 0zM2 -14v5h6z" fill="${c}"/></g>`;
+const bez = (d, t) => { const p = d.match(/-?\d+/g).map(Number), u = 1 - t, f = i => u * u * u * p[i] + 3 * u * u * t * p[i + 2] + 3 * u * t * t * p[i + 4] + t * t * t * p[i + 6]; return [f(0), f(1)]; };
+const label = (x, y, name, sub, tone, n, roof, act) => `<g transform="translate(${x} ${y})" ${act} role="button" aria-label="${name}"><rect x="-62" y="-26" width="124" height="98" fill="transparent"/>${huts(n, roof)}<rect x="-55" y="24" width="110" height="42" rx="12" fill="${tone === 'lock' ? '#5b7282' : '#17324a'}"/><text y="42" text-anchor="middle" fill="#fff" font-size="17">${name}</text><text y="59" text-anchor="middle" fill="${tone === 'up' ? '#a9ec9a' : tone === 'dn' ? '#ffb39e' : '#fff'}" font-size="13">${sub}</text></g>`;
+export function seaMap(s) {
+  const L = Object.values(LAND);
+  return `<svg viewBox="${innerHeight < 740 ? '0 44 393 440' : '0 -62 393 582'}" style="width:100%;height:auto" font-family="inherit"><rect y="-80" width="393" height="620" fill="#2f9fae"/>${[[52, '#3aabb6'], [30, '#50bdc2'], [13, '#7fdccd']].map(w => L.map(d => `<path d="${d}" fill="${w[1]}" stroke="${w[1]}" stroke-width="${w[0] * 2}" stroke-linejoin="round"/>`).join('')).join('')}${L.map(d => `<path d="${d}" fill="#a3cc62" stroke="#f3dda6" stroke-width="9" stroke-linejoin="round"/>`).join('')}${[[200, 180], [150, 250], [196, 470], [110, 470], [230, 110], [250, 60]].map(q => `<path d="M${q[0]} ${q[1]}q6 -6 12 0t12 0" stroke="#fff" stroke-width="2" fill="none" opacity=".55" stroke-linecap="round"/>`).join('')}${mount(36, 90, 1)}${mount(66, 76, .8)}${pine(22, 186)}${pine(132, 54)}${pine(374, 196)}${pine(18, 306)}${pine(380, 352)}${pine(386, 474)}
+  ${Object.keys(CITIES).map(c => `<path d="${ROUTE[c]}" fill="none" stroke="#fff" stroke-width="3.500" stroke-dasharray="2 10" stroke-linecap="round" opacity="${cityOpen(s, c) ? .95 : .3}"/>`).join('')}
+  ${Object.keys(CITIES).map(c => { const q = s.city[c], o = cityOpen(s, c), d = q.dir || 0; return label(...AT[c], c, o ? `${Math.floor(q.pop)} 人 ${d > 0 ? '成長' : d < 0 ? '衰退' : '持平'}` : `${CITIES[c].lv} 級港口開放`, o ? (d > 0 ? 'up' : d < 0 ? 'dn' : '') : 'lock', Math.max(1, Math.round(q.pop / CITIES[c].max * 7)), ROOF[c], `data-a="city" data-c="${c}"`); }).join('')}
+  ${label(...HOME, '我的海港', `${Math.floor(s.pop + .02)} 人`, '', Math.max(1, Math.round(s.pop / 1000 * 7)), ROOF.home, 'data-a="port"')}
+  ${s.ships.map((h, i) => { if (!h.city) return ''; const t = h.t / CITIES[h.city].days, p = bez(ROUTE[h.city], t < .5 ? t * 2 : 2 - t * 2); return boat(...p, COL[i], (t < .5) === (h.city !== '金沙港')); }).join('')}</svg>`;
+}

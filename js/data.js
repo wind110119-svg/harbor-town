@@ -1,0 +1,90 @@
+// 所有平衡數值都放在這裡。單位：遊戲天（1 倍速時 1 天 = 60 秒）。
+export const DAY_SECONDS = 60;
+export const SPEEDS = [0, 1, 2, 4, 8];
+export const MAX_POP = 1000;
+
+export const GOODS = {
+  鹹魚: { icon: 'fish', cat: 'need' }, 蔬菜: { icon: 'veg', cat: 'need' }, 麵包: { icon: 'bread', cat: 'need' },
+  衣服: { icon: 'shirt', cat: 'need' }, 陶器: { icon: 'pot', cat: 'need' }, 啤酒: { icon: 'beer', cat: 'need' },
+  家具: { icon: 'furn', cat: 'need' }, 乳酪: { icon: 'cheese', cat: 'need' }, 葡萄酒: { icon: 'wine', cat: 'need' },
+  香料: { icon: 'spice', cat: 'need' },
+  木材: { icon: 'wood', cat: 'mat' }, 石材: { icon: 'stone', cat: 'mat' }, 磚塊: { icon: 'brick', cat: 'mat' },
+  工具: { icon: 'tool', cat: 'mat' }, 玻璃: { icon: 'glass', cat: 'mat' },
+  小麥: { icon: 'wheat', cat: 'raw' }, 羊毛: { icon: 'wool', cat: 'raw' }, 黏土: { icon: 'clay', cat: 'raw' },
+  鐵: { icon: 'iron', cat: 'raw' }, 布料: { icon: 'cloth', cat: 'raw' },
+};
+export const CATS = { need: '居民需要', mat: '建材', raw: '原料' };
+
+// from：人口達到多少開始需要；use：每 100 人每天用量；basic：缺了人口會減少
+export const NEEDS = [
+  { g: '鹹魚', from: 0, use: 1.4, basic: true }, { g: '蔬菜', from: 40, use: 1.2, basic: true },
+  { g: '麵包', from: 80, use: 1.2, basic: true }, { g: '衣服', from: 150, use: 0.3, basic: true },
+  { g: '陶器', from: 220, use: 0.3 }, { g: '啤酒', from: 300, use: 0.6 }, { g: '家具', from: 400, use: 0.2 },
+  { g: '乳酪', from: 520, use: 0.5 }, { g: '葡萄酒', from: 660, use: 0.3 }, { g: '香料', from: 800, use: 0.15 },
+];
+
+// 每天成長 base + 人口×grow；upkeep：每座生產建築每天的薪資
+export const POP = { base: 0.8, grow: 0.008, shrink: 0.005, upkeep: 3, min: 20, tax: 0.06, workers: 0.6, servedOk: 0.7 };
+
+// w,h：格子大小；cost：金幣；mat：建材；inp：每天投入；out：[商品, 每天產量]；pop：開放人口
+export const BUILDINGS = {
+  木屋: { tab: 'home', w: 2, h: 2, cost: 60, mat: { 木材: 10 }, house: 20, pop: 0 },
+  磚屋: { tab: 'home', w: 2, h: 2, cost: 100, mat: { 磚塊: 10, 石材: 5, 玻璃: 1 }, house: 40, pop: 200, upgradeOf: '木屋' },
+  漁寮: { tab: 'food', w: 2, h: 2, cost: 120, mat: { 木材: 10 }, out: ['鹹魚', 4], pop: 0 },
+  菜園: { tab: 'food', w: 3, h: 2, cost: 100, mat: { 木材: 8 }, out: ['蔬菜', 4], pop: 30 },
+  麥田: { tab: 'raw', w: 3, h: 2, cost: 120, mat: { 木材: 8 }, out: ['小麥', 6], pop: 60 },
+  麵包坊: { tab: 'food', w: 2, h: 2, cost: 200, mat: { 木材: 15 }, inp: { 小麥: 4 }, out: ['麵包', 4], pop: 60 },
+  啤酒坊: { tab: 'food', w: 2, h: 2, cost: 350, mat: { 磚塊: 15, 石材: 10 }, inp: { 小麥: 3 }, out: ['啤酒', 3], pop: 260 },
+  伐木場: { tab: 'raw', w: 3, h: 2, cost: 100, mat: {}, out: ['木材', 5], pop: 0 },
+  牧場: { tab: 'raw', w: 4, h: 2, cost: 200, mat: { 木材: 15 }, out: ['羊毛', 2], pop: 110 },
+  黏土坑: { tab: 'raw', w: 3, h: 2, cost: 150, mat: { 木材: 10 }, out: ['黏土', 4], pop: 150 },
+  採石場: { tab: 'raw', w: 3, h: 2, cost: 250, mat: { 木材: 20 }, out: ['石材', 2], pop: 150 },
+  織布坊: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 羊毛: 2 }, out: ['布料', 1], pop: 110 },
+  裁縫鋪: { tab: 'work', w: 2, h: 2, cost: 300, mat: { 木材: 20 }, inp: { 布料: 1 }, out: ['衣服', 1], pop: 110 },
+  磚窯: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 黏土: 2 }, out: ['磚塊', 2], pop: 150 },
+  陶坊: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 黏土: 2 }, out: ['陶器', 2], pop: 180 },
+  鐵匠鋪: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 20, 石材: 10 }, inp: { 鐵: 1, 木材: 1 }, out: ['工具', 1], pop: 180 },
+  家具坊: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 15, 石材: 10 }, inp: { 木材: 2 }, out: ['家具', 1], pop: 340 },
+};
+export const WORKERS = 8;
+export const TABS = { home: '房屋', food: '食物', raw: '原料', work: '加工' };
+
+export const PORTS = [
+  null,
+  { cap: 200, cargo: 40, ships: 1 },
+  { cap: 400, cargo: 40, ships: 2, cost: 400, mat: { 木材: 30 }, pop: 60, note: '開放鐵岬，可買第二艘船' },
+  { cap: 700, cargo: 60, ships: 3, cost: 2000, mat: { 磚塊: 30, 石材: 30, 工具: 10 }, pop: 200, note: '開放金沙港，每艘船載 60 件' },
+  { cap: 1200, cargo: 90, ships: 5, cost: 6000, mat: { 磚塊: 80, 石材: 80, 工具: 40 }, pop: 500, note: '每艘船載 90 件，最多五艘船' },
+];
+export const SHIP_COST = { cost: 600, mat: { 木材: 30 } };
+export const SHIP_NAMES = ['海鷗號', '白帆號', '晨星號', '藍鯨號', '遠風號'];
+
+// wants：每 100 人每天消耗與基準收購價；sells：每 100 人每天產量與基準售價
+export const CITIES = {
+  霧灣: { lv: 1, days: 2, pop: 120, max: 400, wants: { 鹹魚: [1.8, 11], 陶器: [0.48, 20], 工具: [0.3, 39], 家具: [0.24, 41] }, sells: { 木材: [4, 7], 小麥: [4, 5], 羊毛: [2.5, 8], 乳酪: [2.5, 13] } },
+  鐵岬: { lv: 2, days: 6, pop: 200, max: 600, wants: { 蔬菜: [1.5, 10], 麵包: [1.5, 17], 木材: [1.2, 10], 啤酒: [0.72, 22], 衣服: [0.3, 53] }, sells: { 鐵: [1.2, 13], 石材: [2, 8], 黏土: [3, 4], 布料: [0.6, 20], 工具: [0.5, 32] } },
+  金沙港: { lv: 3, days: 15, pop: 350, max: 800, wants: { 磚塊: [0.6, 17], 陶器: [0.3, 26], 啤酒: [0.6, 26], 家具: [0.24, 54], 衣服: [0.24, 61] }, sells: { 玻璃: [0.5, 21], 葡萄酒: [0.6, 22], 香料: [0.3, 40] } },
+};
+export const CITY = { grow: 0.005, shrink: 0.0025, floor: 0.5, stockDays: 30, growAt: 0.4, shrinkAt: 0.15 };
+
+// 地圖：道路把陸地分成 6×4 的街區，最下面是海
+export const MAP = { cols: 27, rows: 29, roadCols: [6, 13, 20], roadRows: [4, 9, 14, 19, 24] };
+
+export const START = { gold: 300, pop: 20, st: { 鹹魚: 40, 木材: 60 } };
+
+export const MISSIONS = [
+  { t: '蓋一座伐木場', d: '木材是所有建築的基礎。', ok: s => s.b.some(b => b.k === '伐木場'), gold: 50 },
+  { t: '再蓋兩棟木屋', d: '房屋決定人口上限。', ok: s => s.b.filter(b => b.k === '木屋' || b.k === '磚屋').length >= 4, gold: 50 },
+  { t: '派船到霧灣賣鹹魚', d: '在航海圖選一艘船，安排貨物後出航。', ok: s => s.stat.trips >= 1, gold: 80 },
+  { t: '蓋一座菜園', d: '人口到 40 人時，居民會開始要蔬菜。', ok: s => s.b.some(b => b.k === '菜園'), gold: 80 },
+  { t: '港口升到 2 級', d: '人口 60 人後，在航海圖升級港口。', ok: s => s.lv >= 2, gold: 100 },
+  { t: '自己做麵包', d: '麥田種小麥，麵包坊做麵包。80 人時開始需要。', ok: s => s.b.some(b => b.k === '麥田') && s.b.some(b => b.k === '麵包坊'), gold: 100 },
+  { t: '儲備 10 件衣服', d: '150 人時開始需要。可以買布料，也可以自己養羊織布。', ok: s => s.st.衣服 >= 10, gold: 150 },
+  { t: '人口達到 200 人', d: '維持基本需求，並繼續蓋房屋。', ok: s => s.pop >= 199.5, gold: 200 },
+  { t: '港口升到 3 級', d: '需要磚塊、石材和工具。', ok: s => s.lv >= 3, gold: 300 },
+  { t: '升級第一棟磚屋', d: '玻璃要從金沙港買。磚屋可以住 40 人。', ok: s => s.b.some(b => b.k === '磚屋'), gold: 300 },
+  { t: '讓一座週邊城鎮成長 50%', d: '持續賣給它需要的商品，它就會長大，也會賣更多東西給你。', ok: s => Object.keys(CITIES).some(c => s.city[c].pop >= CITIES[c].pop * 1.5), gold: 400 },
+  { t: '人口達到 500 人', d: '居民開始要求更多享受。', ok: s => s.pop >= 499.5, gold: 500 },
+  { t: '港口升到 4 級', d: '更大的船和倉庫。', ok: s => s.lv >= 4, gold: 500 },
+  { t: '人口達到 1000 人', d: '讓 20 種商品都穩定供應。', ok: s => s.pop >= 999.5, gold: 1000 },
+];
