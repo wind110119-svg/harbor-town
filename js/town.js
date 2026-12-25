@@ -6,7 +6,7 @@ import { PORT, hasCart } from './haul.js';
 import { ROADS, burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
-const TOP = 400 - MAP.top * T; // 地圖北邊多畫的樹林，讓最上面的建築可以拉到資訊列下方
+const TOP = 480 - MAP.top * T; // 地圖北邊多畫的樹林，讓最上面的建築可以拉到資訊列下方
 export const BOX = { x: -110, y: -TOP, w: W + 220, h: H + 330 + TOP };
 const COLORS = ['#e2574c', '#3b82b5', '#f0b63d', '#8a62a8', '#fffdf6', '#2f7a4c'];
 const SHIP_COL = ['#e2574c', '#f0b63d', '#3b82b5', '#7a9a54', '#8a62a8'];
@@ -63,7 +63,7 @@ export class Town {
     const v = this.view; v.z = Math.max(this.minZ, Math.min(2.6, v.z));
     const hw = this.w / 2 / v.z, hh = this.h / 2 / v.z;
     const lim = (p, a, b, h) => (b - a < h * 2 ? (a + b) / 2 : Math.max(a + h, Math.min(b - h, p)));
-    v.x = lim(v.x, BOX.x, BOX.x + BOX.w, hw); v.y = lim(v.y, Math.max(BOX.y, -Math.max(110, (this.hud + 14) / v.z)), BOX.y + BOX.h, hh);
+    v.x = lim(v.x, BOX.x, BOX.x + BOX.w, hw); v.y = lim(v.y, Math.max(BOX.y, MAP.top * T - Math.max(110, (this.hud + 14) / v.z)), BOX.y + BOX.h, hh);
   }
   toWorld(px, py) { const v = this.view; return [(px - this.w / 2) / v.z + v.x, (py - this.h / 2) / v.z + v.y]; }
   toScreen(x, y) { const v = this.view; return [(x - v.x) * v.z + this.w / 2, (y - v.y) * v.z + this.h / 2]; }

@@ -154,3 +154,7 @@ test('北邊的新土地可以蓋房子和鋪路，搬運工走得到；舊路�
 test('1.4 以前的存檔：上限至少放得下現有存量，總和等於總容量', () => {
   const s = play({ days: 200, seed: 1 }).s, o = JSON.parse(JSON.stringify(s)); o.lim = { 羊毛: 50 }; const t = E.load(o); assert.equal(t.news, 1); assert.ok(E.spare(t) >= 0 && E.spare(t) < 30); assert.ok(E.names.every(g => t.lim[g] >= t.st[g])); delete t.news; const u = E.load(JSON.parse(JSON.stringify(t))); assert.deepEqual(u.lim, t.lim); assert.equal(u.news, undefined);
 });
+test('最北邊的土地在任何縮放下都能拉到資訊列下方', async () => {
+  const { Town, BOX } = await import('../js/town.js'), { MAP, T } = await import('../js/art.js'), D = await import('../js/data.js');
+  const top = (D.MAP || MAP).top * T; for (const z of [.5, .58, 1, 2.6]) for (const hud of [169, 230]) { const o = { w: 375, h: 812, hud, minZ: .4, view: { x: 300, y: -9999, z } }; Town.prototype.clamp.call(o); const y = Town.prototype.toScreen.call(o, 0, top)[1]; assert.ok(y >= hud, `縮放 ${z} 時最北邊在 ${y}`); assert.ok(o.view.y - o.h / 2 / z >= BOX.y - 1e-6, '不會拉到地圖外'); }
+});

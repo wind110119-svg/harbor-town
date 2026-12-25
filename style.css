@@ -2,7 +2,7 @@
 :root{--ink:#17324a;--sub:#4d6575;--line:#dfe7ea;--soft:#eef4f6;--yellow:#ffcf4a;--red:#c23a22;--green:#2b7d3c;--top:max(env(safe-area-inset-top),10px);--bot:env(safe-area-inset-bottom);--nav:calc(66px + max(var(--bot),8px))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#9fcb63}
-html.short{min-height:calc(100% + env(safe-area-inset-top))}html.short body{bottom:auto}
+@media (display-mode:standalone),(display-mode:fullscreen){html{background:#fff}html:not(.short),html:not(.short) body{height:100vh}html:not(.short) body{position:relative;inset:auto}}
 body{position:fixed;inset:0;font-family:Huninn,"PingFang TC","Noto Sans TC",sans-serif;color:var(--ink);font-size:16px;line-height:1.35;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;touch-action:manipulation;text-align:inherit}
 button:focus-visible{outline:3px solid #3b82b5;outline-offset:2px}
