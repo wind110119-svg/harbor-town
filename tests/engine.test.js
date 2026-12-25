@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, existsSync } from 'node:fs';
 import * as E from '../js/engine.js'; import { play } from './bot.js';
-import { GOODS, BUILDINGS, CITIES, MAX_POP, NEEDS, PORTS, LANDS, STARTS } from '../js/data.js';
+import { GOODS, BUILDINGS, CITIES, MAX_POP, NEEDS, PORTS, LANDS, STARTS, SCENES } from '../js/data.js';
 const run = (s, days) => { const ev = []; for (let i = 0; i < days / .02; i++) ev.push(...E.step(s, .02)); return ev; };
 const fill = s => { for (const g of E.names) s.st[g] = E.cap(s); };
 test('剛好 20 種商品，每種都有來源和用途', () => {
@@ -102,3 +102,11 @@ test('裝飾和石板路讓品質超過 100%，同種只算一次', () => {
   assert.equal(E.pave(s, ['h30']), false); s.pop = 200; s.gold = 9999; s.lv = 3; fill(s); assert.ok(E.pave(s, E.ROADS.map(q => q.id))); assert.equal(s.gold, 9999 - 36 * 60); assert.ok(E.homeComfort(s, h).deco.list.includes('石板路')); for (const [k, c, r] of [['噴水池', 8, 22], ['涼亭', 10, 22], ['雕像', 9, 25], ['路燈', 12, 20], ['行道樹', 12, 21]]) assert.ok(E.place(s, k, c, r, true), k); assert.ok(Math.abs(E.beauty(s, h).v - .25) < 1e-9);
   assert.deepEqual(E.load(JSON.parse(JSON.stringify(s))).road, s.road);
 });
+test('每個劇本都放得下起始建築，不能放著不管就過關，存檔可讀回，結束後能改成自由模式', () => {
+  for (const k of Object.keys(SCENES)) {
+    const s = E.newGame(3, { scene: k }), q = SCENES[k]; assert.equal(s.b.length, q.b.reduce((n, x) => n + x[1], 0), k); assert.ok(E.housing(s) + 20 * (q.ruin || 0) >= s.pop, k); assert.equal(E.chapter(s), undefined);
+    const ev = run(E.load(JSON.parse(JSON.stringify(s))), q.days + 1).filter(e => e.e === 'scene'); assert.equal(ev.length, 1, k); assert.equal(ev[0].win, false, k); E.goFree(s); assert.ok(E.chapter(s)); run(s, 1);
+  }
+  assert.equal(E.load({ ...E.newGame(3), cfg: { ...E.DEFAULTS, land_seed: 3, scene: '沒有這關' } }), null);
+});
+test('劇本可以過關並得到星星', () => { for (const k of ['荒島起步', '大火之後', '訂單大王']) { let r; play({ seed: 44, days: SCENES[k].days, long: true, options: { scene: k }, onEvent: e => { if (e.e === 'scene') r = e; } }); assert.ok(r?.win && r.star >= 1, k); } });

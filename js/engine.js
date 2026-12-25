@@ -1,5 +1,5 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE, SCENES } from './data.js';
 
 export const names = Object.keys(GOODS);
 
@@ -15,9 +15,22 @@ export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, optio
     for (const g in d.sells) q.t[g] = d.sells[g][0] * q.pop / 100 * CITY.stockDays;
   }
   for (let i = 0; i < first.ships; i++) s.ships.push(newShip(i));
+  if (cfg.scene) return setScene(s, SCENES[cfg.scene]);
   for (const [k, c, r] of first.b) place(s, k, c, r, true);
   return s;
 }
+function setScene(s, q) {
+  s.gold = q.gold; s.pop = q.pop; s.lv = q.lv; s.yr0 = -(q.yr || 0); s.sea = seasonIndex(s); s.ships = []; for (let i = 0; i < q.ships; i++) s.ships.push(newShip(i)); for (const g of names) s.st[g] = q.st[g] || 0;
+  for (const need of NEEDS) if (s.pop >= need.from) s.over[need.g] = 1;
+  for (const [k, n] of [...q.b].sort((a, b) => !!BUILDINGS[b[0]].house - !!BUILDINGS[a[0]].house)) for (let i = 0; i < n; i++) { const p = findSpot(s, k, 13, 21); if (p) place(s, k, p.c, p.r, true); }
+  for (let i = 0; i < (q.ruin || 0); i++) { const a = s.b.filter(burnable); a[(i * 5) % a.length].ruin = 1; }
+  s.comfort = comfort(s); return s;
+}
+/** 正在進行的劇本；過關後選擇自由經營就沒有了 */
+export const scene = s => (s.cfg.scene && !s.free ? SCENES[s.cfg.scene] : null);
+export const sceneLeft = s => Math.max(0, Math.ceil(scene(s).days - s.day));
+/** 劇本結束後改成自由模式：已經達成的目標直接算完成，不發金幣 */
+export function goFree(s) { s.free = 1; for (const c of CHAPTERS) for (const g of c.goals) if (g.ok(s)) s.done[g.id] = 1; while (chapter(s)?.goals.every(g => s.done[g.id])) s.ch++; }
 const newShip = (i, k = '商船') => ({ n: SHIP_NAMES[i], k, cap: CAPTAINS[i], xp: 0, sk: {}, esc: false, hit: 0, city: null, t: 0, sold: false, sell: {}, buy: {}, load: {}, back: {}, rep: false, plan: null, last: null });
 
 /** 亂數種子存在存檔裡，重新讀檔也不會改變之後的事件 */
@@ -120,7 +133,7 @@ export const capLevel = h => CAPTAIN_DAYS.filter(d => h.xp >= d).length;
 export const skillPoints = h => capLevel(h) - 1 - sum(h.sk);
 export function learn(s, h, k) { if (skillPoints(h) < 1 || (h.sk[k] || 0) >= SKILL_MAX) return false; h.sk[k] = (h.sk[k] || 0) + 1; return true; }
 /** 這趟遇到海盜的機率 */
-export const pirateRisk = (s, c, h) => (s.pop < PIRATES.pop ? 0 : Math.min(0.9, PIRATES.risk[c] * level(s).pirate * (s.ev.some(e => e.k === 'pirates' && e.c === c) ? PIRATES.more : 1) * SHIPS[h.k].risk * (1 - skill(h, 'guard'))));
+export const pirateRisk = (s, c, h) => (s.pop < PIRATES.pop ? 0 : Math.min(0.9, PIRATES.risk[c] * level(s).pirate * (scene(s)?.pirate || 1) * (s.ev.some(e => e.k === 'pirates' && e.c === c) ? PIRATES.more : 1) * SHIPS[h.k].risk * (1 - skill(h, 'guard'))));
 export const escortCost = c => PIRATES.escort[0] + PIRATES.escort[1] * CITIES[c].days;
 export const count = (s, k) => s.b.reduce((n, b) => n + (b.k === k), 0);
 export const housing = s => Math.min(MAX_POP, s.b.reduce((n, b) => n + (b.ruin ? 0 : BUILDINGS[b.k].house || 0), 0));
@@ -370,7 +383,7 @@ function moveShips(s, dt, ev) {
 const openCities = s => Object.keys(CITIES).filter(c => cityOpen(s, c));
 function startEvent(s, ev) {
   const free = housing(s) - s.pop, can = Object.keys(EVENTS).filter(k => s.pop >= EVENTS[k].pop && !active(s, k) && !(k === 'harvest' && active(s, 'drought')) && !(k === 'drought' && active(s, 'harvest')) && !(k === 'settlers' && free < 5) && !(isWinter(s) && (k === 'harvest' || k === 'drought')) && !(k === 'fire' && !s.b.some(b => burnable(b))));
-  if (!can.length) return; const w = k => EVENTS[k].w * (k === 'fire' && weather(s) === 'heat' ? 2 : 1); let x = rnd(s) * can.reduce((n, k) => n + w(k), 0), k = can.find(q => (x -= w(q)) < 0) || can[0]; const d = EVENTS[k], e = { k, until: s.day + d.days }; s.stat.events++;
+  if (!can.length) return; const w = k => EVENTS[k].w * (scene(s)?.ev?.[k] || 1) * (k === 'fire' && weather(s) === 'heat' ? 2 : 1); let x = rnd(s) * can.reduce((n, k) => n + w(k), 0), k = can.find(q => (x -= w(q)) < 0) || can[0]; const d = EVENTS[k], e = { k, until: s.day + d.days }; s.stat.events++;
   if (d.city) { e.c = pick(s, openCities(s)); e.g = pick(s, Object.keys(CITIES[e.c][d.city])); if (s.ev.some(q => q.c === e.c && q.g === e.g)) return; }
   if (d.place) { e.c = pick(s, openCities(s).filter(c => PIRATES.risk[c] > 0)); if (!e.c) return; }
   if (k === 'fire') { const b = pick(s, s.b.filter(burnable)); b.fire = 0.01; b.wet = 0; e.id = b.id; e.n = 1; e.lost = 0; }
@@ -425,16 +438,18 @@ function newOrder(s, ev) {
 function chance(s, ev) {
   for (const e of s.ev) if (s.day >= e.until) ev.push({ ...e, e: 'eventEnd' });
   s.ev = s.ev.filter(e => s.day < e.until);
-  if (s.day >= s.nextEv) { s.nextEv = s.day + between(s, EVENT_RULES.gap); if (s.ev.length < EVENT_RULES.max) startEvent(s, ev); }
+  if (s.day >= s.nextEv) { s.nextEv = s.day + between(s, EVENT_RULES.gap) * (scene(s)?.gap || 1); if (s.ev.length < EVENT_RULES.max) startEvent(s, ev); }
   for (const o of s.orders) if (s.day > o.due) s.stat.streak = 0, ev.push({ e: 'orderLate', c: o.c, g: o.g, got: o.got });
   s.orders = s.orders.filter(o => s.day <= o.due);
-  if (s.day >= s.nextOrd) { s.nextOrd = s.day + between(s, ORDER_RULES.gap); if (s.orders.length < ORDER_RULES.max + has(s, '交易所')) newOrder(s, ev); }
+  if (s.day >= s.nextOrd) { s.nextOrd = s.day + between(s, ORDER_RULES.gap) * (scene(s)?.order || 1); if (s.orders.length < ORDER_RULES.max + has(s, '交易所')) newOrder(s, ev); }
 }
 // ---------- 目標 ----------
-export const chapter = s => CHAPTERS[s.ch];
+export const chapter = s => (scene(s) ? undefined : CHAPTERS[s.ch]);
 export const goal = s => chapter(s)?.goals.find(g => !s.done[g.id]);
 function goals(s, ev) {
   if (Math.floor(s.day * 2) !== s.chk) { s.comfort = comfort(s); s.chk = Math.floor(s.day * 2); const C = cap(s); for (const a of ACHIEVEMENTS) if (!s.ach[a.id] && a.ok(s, C)) { s.ach[a.id] = Math.floor(s.day) + 1; ev.push({ e: 'ach', id: a.id, t: a.t }); } }
+  const q = scene(s);
+  if (q && !s.result) { const win = q.goals.every(g => g.ok(s)); if (win || s.day >= q.days) { s.result = { win, day: Math.ceil(s.day), star: win ? q.star(s) : 0 }; ev.push({ e: 'scene', ...s.result }); } }
   const c = chapter(s); if (!c) return;
   for (const g of c.goals) if (!s.done[g.id] && g.ok(s)) { s.done[g.id] = 1; s.gold += g.gold; ev.push({ e: 'goal', id: g.id, t: g.t, gold: g.gold }); }
   if (c.goals.every(g => s.done[g.id])) { s.gold += c.gold; s.ch++; ev.push({ e: 'chapter', name: c.name, gold: c.gold, next: chapter(s)?.name }); }
@@ -489,6 +504,7 @@ export function step(s, dt) {
 export function load(o) {
   if (!o || o.v !== 1 || !Array.isArray(o.b) || !Array.isArray(o.ships) || !(o.pop > 0) || !(o.gold >= 0)) return null;
   if (o.cfg && !(LEVELS[o.cfg.level] && STARTS[o.cfg.start] && LANDS[o.cfg.land] && o.cfg.land_seed > 0)) return null;
+  if (o.cfg?.scene && !SCENES[o.cfg.scene]) return null;
   const n = newGame(o.cfg?.land_seed || 1, { ...DEFAULTS, ...o.cfg }), s = { ...n, ...o, city: { ...n.city } };
   for (const c in n.city) { const q = o.city?.[c]; if (q?.pop > 0) s.city[c] = { ...n.city[c], ...q, s: { ...n.city[c].s, ...q.s }, t: { ...n.city[c].t, ...q.t } }; }
   if (o.yr0 === undefined) { s.yr0 = s.day; s.sea = 0; } // 沒有四季的舊存檔從春天開始
