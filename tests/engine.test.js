@@ -97,3 +97,8 @@ test('疾病會傳開，診所讓病人好得快；水井保護乾旱的農田',
   const a = sim(), b = sim('診所'); assert.ok(a[1] > b[1] && a[0] >= b[0], a + ' / ' + b); assert.ok(b[1] < 12);
   const s = E.newGame(5); E.place(s, '菜園', 7, 20, true); s.ev.push({ k: 'drought', until: 99 }); const x = E.rates(s).make.蔬菜; E.place(s, '水井', 7, 22, true); assert.ok(E.rates(s).make.蔬菜 > x * 1.6);
 });
+test('裝飾和石板路讓品質超過 100%，同種只算一次', () => {
+  const s = E.newGame(5), h = s.b[0]; assert.equal(E.ROADS.length, 36); const a = E.homeComfort(s, h).v; E.place(s, '花圃', 9, 20, true); const b = E.homeComfort(s, h).v; assert.ok(Math.abs(b - a - .04) < 1e-9); E.place(s, '花圃', 9, 21, true); assert.equal(E.homeComfort(s, h).v, b);
+  assert.equal(E.pave(s, ['h30']), false); s.pop = 200; s.gold = 9999; s.lv = 3; fill(s); assert.ok(E.pave(s, E.ROADS.map(q => q.id))); assert.equal(s.gold, 9999 - 36 * 60); assert.ok(E.homeComfort(s, h).deco.list.includes('石板路')); for (const [k, c, r] of [['噴水池', 8, 22], ['涼亭', 10, 22], ['雕像', 9, 25], ['路燈', 12, 20], ['行道樹', 12, 21]]) assert.ok(E.place(s, k, c, r, true), k); assert.ok(Math.abs(E.beauty(s, h).v - .25) < 1e-9);
+  assert.deepEqual(E.load(JSON.parse(JSON.stringify(s))).road, s.road);
+});

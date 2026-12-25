@@ -1,8 +1,8 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
 import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS } from './data.js';
-import { T, I, building, isShed, snowcap, ruin, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
+import { T, I, building, isShed, snowcap, ruin, slab, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
 import { Folk } from './folk.js';
-import { burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
+import { ROADS, burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
 export const BOX = { x: -110, y: -110, w: W + 220, h: H + 440 };
@@ -42,6 +42,7 @@ export class Town {
     add('off', badge('pause', '#5b7282'), 28, 28, 3); add('full', badge('box', '#5b7282'), 28, 28, 3);
     for (let q = 0; q < 4; q++) for (let i = 0; i < 4; i++) add('t' + i + q, tree(18, 18, .75 + i * .13, i !== 1, q === 3 || i === 1 || (q === 2 && i === 3) || (q === 0 && i === 2) ? LEAVES[q] : null), 42, 42, 3);
     for (const k in BUILDINGS) { const { w, h } = BUILDINGS[k]; if (!this.sp['snow' + w + h]) { this.sp['snow' + w + h] = 1; add('snow' + w + h, snowcap(w, h), w * T, h * T, 2); add('ruin' + w + h, ruin(w, h), w * T, h * T, 3); } }
+    add('slabv', slab(T - 4, T), T - 4, T, 3); add('slabh', slab(T, T - 6), T, T - 6, 3);
     add('fire', badge('fire'), 28, 28, 3); add('sick', badge('sick', '#e8f6ea'), 28, 28, 3); add('fix', badge('build', '#c23a22'), 28, 28, 3);
     add('winter', badge('snow', '#e3f1f7'), 28, 28, 3);
     for (let i = 0; i < 5; i++) for (const k in SHIPS) add('s' + i + k, fleet(k, SHIP_COL[i]), 60, 90, 3, -30, -45);
@@ -83,12 +84,15 @@ export class Town {
     const seen = (x, y) => x > x0 - 60 && x < x1 && y > y0 - 60 && y < y1, put = (n, x, y, w, h) => { const q = sp[n]; g.drawImage(q.c, x, y, w || q.w, h || q.h); };
     g.imageSmoothingQuality = 'high'; put('ground', BOX.x, BOX.y);
     const sea = seasonIndex(s), day = seasonDay(s), sky = weather(s), fresh = Math.min(1, day), snowy = sea === 3 ? fresh : sea === 0 && s.day - s.yr0 > 1 ? 1 - fresh : 0;
+    for (const q of ROADS) if (s.road[q.id]) for (let i = 0; i < q.w * q.h; i++) if (q.h > 1) put('slabv', q.c * T + 2, (q.r + i) * T); else put('slabh', (q.c + i) * T, q.r * T + 3);
+    for (const c of MAP.roadCols) for (const r of MAP.roadRows) if (!(c === 13 && r === 19) && ROADS.filter(q => s.road[q.id] && (q.h > 1 ? q.c === c && (q.r === r + 1 || q.r + q.h === r) : q.r === r && (q.c === c + 1 || q.c + q.w === c))).length > 1) put('slabv', c * T, r * T, T, T);
     const wash = (c, k) => { if (k > 0) { g.globalAlpha = k; g.fillStyle = c; g.fillRect(BOX.x, BOX.y, BOX.w, H + 14 - BOX.y); g.globalAlpha = 1; } };
     wash('#d9902f', sea === 2 ? .3 * fresh : sea === 3 ? .3 * (1 - fresh) : 0); wash('#f4f9fb', .66 * snowy); wash('#ffd75e', sea === 1 ? .1 * fresh : 0);
     for (const l of this.lands || []) if (l.px + l.w > x0 && l.px < x1 && l.py + l.h > y0 && l.py < y1) g.drawImage(l.c, l.px, l.py, l.w, l.h);
     const occ = occupied(s);
     for (const t of this.trees) if (seen(t.x, t.y) && !occ.has(t.c + ',' + t.r) && !this.blocked?.has(t.c + ',' + t.r)) { if (this.ghost) g.globalAlpha = .45; put('t' + t.k + sea, t.x - 18, t.y - 18); g.globalAlpha = 1; }
     const lvS = sp['h' + s.lv]; g.drawImage(lvS.c, DOCK_X + 24, H + 4, lvS.w * .86, lvS.h * .86);
+    const lit = this.road && ROADS.find(q => q.id === this.road); if (lit) { g.strokeStyle = '#ffcf4a'; g.lineWidth = 4; g.strokeRect(lit.c * T, lit.r * T, lit.w * T, lit.h * T); }
     // 居民
     this.folk.update(s, Math.min(1, this.clock - this.walked)); this.walked = this.clock;
     for (const p of this.folk.list) {
@@ -122,7 +126,7 @@ export class Town {
       for (let i = 0; i < 5; i++) { const fx = x + 9 + (w - 18) * hash(i, b.id), fy = y + h * .45 + (h * .42) * hash(b.id, i), k = 9 + 7 * Math.min(1, b.fire + .4) + 3 * Math.sin(now / 80 + i * 2); for (const [c, q] of [['#e2572b', 1], ['#ffcf4a', .55]]) { g.fillStyle = c; g.beginPath(); g.moveTo(fx, fy - k * 1.7 * q); g.quadraticCurveTo(fx + k * .9 * q, fy - k * .3 * q, fx, fy + k * .3 * q); g.quadraticCurveTo(fx - k * .9 * q, fy - k * .3 * q, fx, fy - k * 1.7 * q); g.fill(); } }
     }
     if (this.layer) { // 居住品質圖層
-      for (const b of s.b) if (BUILDINGS[b.k].house) { const q = homeComfort(s, b).v, x = b.c * T + 4, y = b.r * T + 14; g.fillStyle = q >= .8 ? '#2b7d3c' : q >= .55 ? '#b87a0c' : '#c23a22'; g.beginPath(); g.roundRect ? g.roundRect(x, y, 44, 24, 9) : g.rect(x, y, 44, 24); g.fill(); g.fillStyle = '#fff'; g.font = '15px Huninn, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(q * 100) + '%', x + 22, y + 13); }
+      for (const b of s.b) if (BUILDINGS[b.k].house) { const q = homeComfort(s, b).v, x = b.c * T + 4, y = b.r * T + 14; g.fillStyle = q > 1.005 ? '#2d6a9f' : q >= .8 ? '#2b7d3c' : q >= .55 ? '#b87a0c' : '#c23a22'; g.beginPath(); g.roundRect ? g.roundRect(x, y, 44, 24, 9) : g.rect(x, y, 44, 24); g.fill(); g.fillStyle = '#fff'; g.font = '15px Huninn, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(q * 100) + '%', x + 22, y + 13); }
     }
     const lack = this.layer ? [] : s.miss.filter(m => NEEDS_BY_NAME[m].basic); // 居民頭上顯示缺少的東西
     if (lack.length) s.b.forEach((b, i) => { if (BUILDINGS[b.k].house && i % 3 === 0) put('x_' + lack[i % lack.length], b.c * T + 13, b.r * T + 6 + Math.sin(now / 300 + i) * 2); });
@@ -144,7 +148,7 @@ export class Town {
       const G = this.ghost, D = BUILDINGS[G.k]; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.4)';
       for (let r = Math.max(0, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r) && !this.blocked?.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
       const ok = fits(s, G.k, G.c, G.r, occ), x = G.c * T, y = G.r * T; g.fillStyle = ok ? 'rgba(190,255,140,.85)' : 'rgba(226,87,76,.75)'; g.fillRect(x - 3, y - 3, D.w * T + 6, D.h * T + 6);
-      const range = D.serve || D.garden || COMFORT.noise[G.k], loud = !!COMFORT.noise[G.k];
+      const range = D.serve || D.garden || D.range || COMFORT.noise[G.k], loud = !!COMFORT.noise[G.k];
       if (range) { // 影響範圍
         g.fillStyle = loud ? 'rgba(194,58,34,.16)' : 'rgba(255,255,255,.28)'; g.strokeStyle = loud ? '#c23a22' : '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x + D.w * T / 2, y + D.h * T / 2, range * T, 0, 7); g.fill(); g.stroke();
         for (const b of s.b) if ((D.guard ? burnable(b) : BUILDINGS[b.k].house) && dist(b, G) <= range) { g.strokeStyle = loud ? '#c23a22' : '#2b7d3c'; g.lineWidth = 4; g.strokeRect(b.c * T + 3, b.r * T + 3, 46, 46); }

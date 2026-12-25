@@ -1,12 +1,12 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE } from './data.js';
 
 export const names = Object.keys(GOODS);
 
 export const DEFAULTS = { level: '普通', start: '漁村', land: '平原', market: '固定' };
 export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, options = {}) {
   const cfg = { ...DEFAULTS, land_seed: seed, ...options }, first = STARTS[cfg.start];
-  const s = { v: 1, cfg, day: 0, yr0: 0, sea: 0, cold: 0, gold: first.gold + LEVELS[cfg.level].gold, pop: 20, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0, winters: 0, saved: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
+  const s = { v: 1, cfg, day: 0, yr0: 0, sea: 0, cold: 0, road: {}, gold: first.gold + LEVELS[cfg.level].gold, pop: 20, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0, winters: 0, saved: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
   for (const g of names) s.st[g] = first.st[g] || 0;
   for (const c in CITIES) {
     const d = CITIES[c], q = s.city[c] = { pop: d.pop, s: {}, t: {}, share: 0.5, px: {} };
@@ -84,12 +84,28 @@ export const growRate = s => Math.max(0, 1 - 2 * sickShare(s)) * (active(s, 'fea
 // 居住品質
 const mid = b => [b.c + BUILDINGS[b.k].w / 2, b.r + BUILDINGS[b.k].h / 2];
 export const dist = (a, b) => { const p = mid(a), q = mid(b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+/** 道路分段：兩個路口之間是一段 */
+export const ROADS = (() => {
+  const cut = (a, n) => [-1, ...a, n].slice(0, -1).map((x, i, q) => [x + 1, (q[i + 1] ?? n) - x - 1]).filter(q => q[1] > 0), out = [];
+  MAP.roadCols.forEach((c, i) => cut(MAP.roadRows, MAP.rows).forEach(([r, h], j) => { if (r < 25 || i === 1) out.push({ id: `v${i}${j}`, c, r, w: 1, h }); }));
+  MAP.roadRows.forEach((r, i) => cut(MAP.roadCols, MAP.cols).forEach(([c, w], j) => out.push({ id: `h${i}${j}`, c, r, w, h: 1 }))); return out;
+})();
+export const roadDist = (q, b) => { const [x, y] = mid(b); return Math.hypot(Math.max(q.c - x, 0, x - q.c - q.w), Math.max(q.r - y, 0, y - q.r - q.h)); };
+export function pave(s, ids) {
+  const a = ids.filter(id => !s.road[id] && ROADS.some(q => q.id === id)), n = a.length, mat = Object.fromEntries(Object.entries(PAVE.mat).map(([g, v]) => [g, v * n]));
+  if (!n || s.pop < PAVE.pop - 0.5 || !canPay(s, PAVE.cost * n, mat)) return false; pay(s, PAVE.cost * n, mat); for (const id of a) s.road[id] = 1; s.comfort = comfort(s); return true;
+}
+/** 一棟住宅附近的美化：每種裝飾算一次 */
+export function beauty(s, h) {
+  const a = {}; for (const b of s.b) { const d = BUILDINGS[b.k]; if (d.deco && !a[b.k] && dist(b, h) <= d.range) a[b.k] = d.deco; }
+  if (ROADS.some(q => s.road[q.id] && roadDist(q, h) <= PAVE.range)) a.石板路 = PAVE.v; return { v: Math.min(BEAUTY.most, sum(a)), list: Object.keys(a) };
+}
 /** 一棟住宅的品質，以及缺少的設施和吵鬧的工坊 */
 export function homeComfort(s, h) {
   const need = COMFORT.needs.filter(n => s.pop >= n.from), near = k => s.b.some(b => b.k === k && dist(b, h) <= BUILDINGS[k].serve);
   const miss = need.filter(n => !near(n.k)).map(n => n.k), noise = s.b.filter(b => COMFORT.noise[b.k] && !b.off && dist(b, h) <= COMFORT.noise[b.k]).map(b => b.k), garden = s.b.some(b => b.k === '花園' && dist(b, h) <= BUILDINGS.花園.garden);
   const v = COMFORT.base + (1 - COMFORT.base) * (need.length ? 1 - miss.length / need.length : 1) - Math.min(COMFORT.most, noise.length * COMFORT.each) + (garden ? COMFORT.garden : 0) + (nearLand(s, h, 'lake') ? LAKE_VIEW : 0);
-  return { v: Math.max(0, Math.min(1, v)), miss, noise, garden };
+  const deco = beauty(s, h); return { v: Math.max(0, Math.min(1, v)) + deco.v, miss, noise, garden, deco };
 }
 export function comfort(s) { let n = 0, v = 0; for (const b of s.b) { const h = BUILDINGS[b.k].house; if (h) { n += h; v += h * homeComfort(s, b).v; } } return n ? v / n : 1; }
 /** 畫面上的滿意度：商品供應乘上居住品質 */
@@ -160,7 +176,7 @@ export function findSpot(s, k, c0, r0) {
   const homes = s.b.filter(b => BUILDINGS[b.k].house), R = COMFORT.noise[k];
   if (d.house) extra = (c, r) => 12 * (1 - homeComfort(s, { k, c, r }).v); // 住宅選品質好的地方
   else if (R) extra = (c, r) => 4 * homes.filter(b => dist(b, { k, c, r }) <= R).length; // 工坊避開住宅
-  else if (d.serve || d.garden) { const range = d.serve || d.garden, left = homes.filter(h => !s.b.some(b => b.k === k && dist(b, h) <= range)); extra = (c, r) => -5 * left.filter(b => dist(b, { k, c, r }) <= range).length; } // 設施盡量涵蓋還沒有的住宅
+  else if (d.serve || d.garden || d.deco) { const range = d.serve || d.garden || d.range, left = homes.filter(h => !s.b.some(b => b.k === k && dist(b, h) <= range)); extra = (c, r) => -5 * left.filter(b => dist(b, { k, c, r }) <= range).length; } // 設施盡量涵蓋還沒有的住宅
   if (SITE[k] && !extra) { extra = (c, r) => (siteBonus(s, { k, c, r }) ? -6 : 0); } else if (SITE[k]) { const e = extra; extra = (c, r) => e(c, r) - (siteBonus(s, { k, c, r }) ? 6 : 0); } // 優先用有加成的地形
   for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) {
     if (!fits(s, k, c, r, o)) continue;

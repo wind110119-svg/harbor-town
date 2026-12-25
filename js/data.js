@@ -51,6 +51,12 @@ export const BUILDINGS = {
   教堂: { tab: 'life', serve: 8, w: 2, h: 2, cost: 900, mat: { 磚塊: 20, 石材: 20 }, pop: 320, text: '附近 8 格內的住宅有聚會的地方。' },
   消防站: { tab: 'life', guard: true, serve: 7, w: 2, h: 2, cost: 350, mat: { 木材: 30 }, pop: 90, text: '附近 7 格內失火時很快撲滅，火也不容易蔓延過來。' },
   診所: { tab: 'life', serve: 8, w: 2, h: 2, cost: 450, mat: { 木材: 30 }, pop: 110, text: '附近 8 格內的病人好得快三倍，病也不容易傳開。' },
+  花圃: { tab: 'deco', deco: 0.04, range: 3, w: 1, h: 1, cost: 40, mat: { 木材: 2 }, pop: 40 },
+  行道樹: { tab: 'deco', deco: 0.03, range: 3, w: 1, h: 1, cost: 25, mat: {}, pop: 40 },
+  涼亭: { tab: 'deco', deco: 0.07, range: 4, w: 2, h: 2, cost: 250, mat: { 木材: 30 }, pop: 100 },
+  路燈: { tab: 'deco', deco: 0.05, range: 3.5, w: 1, h: 1, cost: 90, mat: { 工具: 1 }, pop: 150 },
+  噴水池: { tab: 'deco', deco: 0.1, range: 5, w: 2, h: 2, cost: 500, mat: { 石材: 20, 磚塊: 10 }, pop: 200 },
+  雕像: { tab: 'deco', deco: 0.08, range: 4.5, w: 1, h: 1, cost: 400, mat: { 石材: 25 }, pop: 280 },
   燈塔: { tab: 'mark', mark: true, w: 2, h: 2, cost: 2500, mat: { 木材: 40, 石材: 40 }, pop: 150, text: '船速加快 15%，暴風雨不會拖慢船隻。' },
   大倉庫: { tab: 'mark', mark: true, w: 3, h: 2, cost: 3000, mat: { 木材: 80, 磚塊: 40 }, pop: 220, text: '每種商品可以多存 40%。' },
   醫院: { tab: 'mark', mark: true, w: 3, h: 2, cost: 5000, mat: { 磚塊: 60, 玻璃: 8 }, pop: 320, text: '全城的病人好得快一倍，生病也不影響工作。' },
@@ -66,7 +72,11 @@ export const COMFORT = {
   noise: { 伐木場: 3.2, 採石場: 4, 黏土坑: 3.5, 磚窯: 3.5, 陶坊: 3, 鐵匠鋪: 3.5 },
   base: 0.4, each: 0.15, most: 0.3, garden: 0.15, // each：每座工坊扣多少，most：最多扣多少
 };
-export const TABS = { home: '房屋', life: '生活', food: '食物', raw: '原料', work: '加工', mark: '特殊' };
+// 美化：同一種裝飾對每棟住宅只算一次，合計最多 most。會加在居住品質上，可以超過 100%
+export const BEAUTY = { most: 0.25 };
+// 石板路：每一段的價錢，range 格內的住宅品質增加 v
+export const PAVE = { v: 0.05, range: 3.2, cost: 60, mat: { 石材: 6 }, pop: 150 };
+export const TABS = { home: '房屋', life: '生活', deco: '美化', food: '食物', raw: '原料', work: '加工', mark: '特殊' };
 
 export const PORTS = [
   null,
@@ -219,6 +229,8 @@ export const ACHIEVEMENTS = [
   { id: 'fleet', t: '王牌船隊', d: '五艘船的船長都升到 4 級', ok: s => s.ships.length >= 5 && s.ships.every(h => h.xp >= CAPTAIN_DAYS[3]) },
   { id: 'cozy', t: '宜居城市', d: '800 人以上，居住品質 95%', ok: s => s.pop >= 800 && s.comfort >= 0.95 },
   { id: 'fire', t: '防火專家', d: '三場火災都沒有建築燒毀', ok: s => s.stat.saved >= 3 },
+  { id: 'green', t: '花園城市', d: '500 人以上，居住品質 115%', ok: s => s.pop >= 500 && s.comfort >= 1.15 },
+  { id: 'road', t: '石板之都', d: '所有道路都鋪上石板', ok: s => Object.keys(s.road).length >= 36 },
   { id: 'winter1', t: '安穩過冬', d: '一整個冬天都沒有缺過食物和衣服', ok: s => s.stat.winters >= 1 },
   { id: 'winter5', t: '不怕寒冬', d: '累計五個冬天都沒有缺過食物和衣服', ok: s => s.stat.winters >= 5 },
   { id: 'mark1', t: '第一座地標', d: '蓋一座特殊建築', ok: s => MARKS.some(k => has(s, k)) },
