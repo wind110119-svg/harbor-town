@@ -2,12 +2,13 @@
 import * as E from '../js/engine.js';
 import { haulStats, depots, buyCart } from '../js/haul.js';
 import { BUILDINGS, NEEDS, PORTS, CITIES, COMFORT, MAX_POP } from '../js/data.js';
-export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, options, onEvent, long } = {}) {
-  const s = E.newGame(seed, options), log = []; const dt = 0.05; let next = 0;
+export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, options, onEvent, long, limits = 'auto' } = {}) {
+  const s = E.newGame(seed, options), log = []; const dt = 0.05; let next = 0, lim = 0;
   for (let i = 0; i < days / dt; i++) {
     for (const e of E.step(s, dt)) { onEvent?.(e, s); if (e.e === 'goal') log.push([Math.round(s.day), e.t, Math.round(s.pop)]); }
     if (s.day < next) continue; next = s.day + skill;
     if (onDay) onDay(s);
+    if (limits === 'auto') { if (s.day >= lim || E.spare(s) >= 100) { lim = s.day + 10; E.autoLimits(s); } } else while (E.moveLimits(s, 1)); // even：從不調配，新容量平均加
     if (s.pop >= MAX_POP - .5 && !long) break;
     if (trade) for (const h of s.ships) if (!h.city) {
       let best = null;
@@ -29,7 +30,7 @@ export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, op
     const demand = g => { let d = 0; for (const n of NEEDS) if (n.g === g && T >= n.from * .95) d += n.use * T / 100; for (const k in BUILDINGS) d += (BUILDINGS[k].inp?.[g] || 0) * E.count(s, k) * .9; return d; };
     for (const k in BUILDINGS) if (BUILDINGS[k].mark && !E.has(s, k) && E.unlocked(s, k) && s.gold > BUILDINGS[k].cost * 1.3) { const p = E.findSpot(s, k, 13, 8); if (p) E.place(s, k, p.c, p.r); }
     for (const n of [...COMFORT.needs, { k: '消防站', from: 120 }, { k: '診所', from: 150 }]) if (s.pop >= n.from * .95 && E.unlocked(s, n.k)) { const far = s.b.filter(b => BUILDINGS[b.k].house && !s.b.some(q => q.k === n.k && E.dist(q, b) <= BUILDINGS[n.k].serve)).length; if (far >= 2) { const p = E.findSpot(s, n.k, 13, 20); if (p) E.place(s, n.k, p.c, p.r); } }
-    const hs = haulStats(s); if ((hs.need > hs.max * .9 || E.used(s) > E.cap(s) * .85) && s.gold > 350) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); } else if (s.gift) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); }
+    const hs = haulStats(s), R = E.rates(s); if ((hs.need > hs.max * .9 || E.used(s) > E.cap(s) * .85 || E.names.reduce((n, g) => n + E.target(s, g, R) * (R.make[g] >= R.use[g] ? 1 : 2), 0) > E.cap(s) * .8) && s.gold > 350) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); } else if (s.gift) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); }
     if (hs.need > hs.max * .75) for (const d of depots(s)) if (buyCart(s, d.id)) break;
     let todo = null;
     for (const k in BUILDINGS) {

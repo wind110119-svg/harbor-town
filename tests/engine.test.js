@@ -127,9 +127,18 @@ test('倉庫總容量：存貨不會超過，船等空位再卸貨，貨不會�
   const L = await import('../js/haul.js'), quiet = seed => { const s = E.newGame(seed); s.nextEv = s.nextOrd = 9999; s.ch = 9; return s; }, s = quiet(5); s.lv = 2; s.gold = 1000; const h = s.ships[0], c = E.cap(s); assert.equal(c, 700);
   assert.ok(E.sail(s, h, '翠谷', {}, { 小麥: 20 })); let ev = run(s, 1); for (const g of E.names) s.st[g] = 0; s.st.木材 = c; ev = run(s, 8); assert.equal(ev.filter(e => e.e === 'dock').length, 1); assert.ok(h.city && h.held && E.sum(h.back) === 20 && E.used(s) <= c + 1e-6); assert.ok(L.room(s) < 1);
   const o = E.load(JSON.parse(JSON.stringify(s))); assert.deepEqual(o.ships[0].back, h.back); s.st.木材 = c - 8; ev = run(s, .1); assert.equal(E.sum(h.back) + s.st.小麥, 20); assert.ok(h.city); s.st.木材 = 100; ev = run(s, .1); assert.equal(ev.filter(e => e.e === 'home').length, 1); assert.equal(s.st.小麥, 20); assert.equal(h.city, null); assert.equal(h.last.back.小麥, 20);
-  const t = quiet(5); t.pop = 40; run(t, 2); t.st.鹹魚 = 60; E.setLimit(t, '鹹魚', 20); assert.equal(E.limit(t, '鹹魚'), 20); const f = t.st.鹹魚; run(t, 5); assert.ok(t.st.鹹魚 < f && t.st.鹹魚 > 20, '調低上限不會丟貨'); run(t, 4); assert.equal(t.b.find(b => b.k === '漁寮').stop, 'full'); E.setLimit(t, '鹹魚', null); assert.equal(E.limit(t, '鹹魚'), 80);
+  const t = quiet(5); t.pop = 40; run(t, 2); t.st.鹹魚 = 60; E.setLimit(t, '鹹魚', 20); assert.equal(E.limit(t, '鹹魚'), 20); const f = t.st.鹹魚; run(t, 5); assert.ok(t.st.鹹魚 < f && t.st.鹹魚 > 20, '調低上限不會丟貨'); run(t, 4); assert.equal(t.b.find(b => b.k === '漁寮').stop, 'full');
   const u = quiet(5); u.gold = 9999; u.pop = 100; u.st.木材 = 60; const p = E.findSpot(u, '小倉庫', 13, 14); assert.ok(E.place(u, '小倉庫', p.c, p.r)); assert.equal(E.cap(u), 700); u.st.石材 = 690; const all = E.used(u); E.demolish(u, u.b.at(-1).id); assert.ok(E.cap(u) === 400 && E.used(u) >= all, '拆倉庫不丟貨');
 });
 test('沒有總容量的舊存檔：存貨全部保留，並補送足夠的小倉庫', () => {
   const s = play({ days: 200, seed: 1 }).s, o = JSON.parse(JSON.stringify(s)); delete o.lim; for (const g of E.names) o.st[g] = 150; const n = E.cap(s), t = E.load(o); assert.equal(E.used(t), 3000); assert.ok(n + t.gift * 300 >= 3000); assert.equal(t.news, 1); assert.equal(E.load(JSON.parse(JSON.stringify(t))).gift, t.gift);
+});
+test('各項上限加起來等於總容量：預設平均，新容量不自動分配，拆倉庫照比例縮小，一鍵分配剛好分完', () => {
+  const s = E.newGame(5), all = () => E.sum(s.lim); assert.ok(E.names.every(g => E.limit(s, g) === 20)); assert.equal(E.spare(s), 0); E.setLimit(s, '木材', 60); assert.equal(E.limit(s, '木材'), 20, '沒有未分配時不能加'); E.setLimit(s, '香料', 0); E.setLimit(s, '木材', 60); assert.equal(E.limit(s, '木材'), 40); assert.equal(all(), 400);
+  assert.equal(E.moveLimits(s, 1), false); const p = E.findSpot(s, '小倉庫', 13, 14); assert.ok(E.place(s, '小倉庫', p.c, p.r, true)); assert.equal(E.spare(s), 300); assert.equal(E.limit(s, '木材'), 40); assert.ok(E.moveLimits(s, 1)); assert.equal(E.spare(s), 280); assert.ok(E.moveLimits(s, -1) && E.moveLimits(s, -1)); assert.equal(E.limit(s, '香料'), 0); assert.equal(E.limit(s, '木材'), 39);
+  for (let i = 0; i < 30; i++) E.moveLimits(s, 1); assert.ok(E.spare(s) >= 0 && E.spare(s) < 20); const w = E.limit(s, '木材') / all(); E.demolish(s, s.b.at(-1).id); assert.equal(all(), 400); assert.ok(Math.abs(E.limit(s, '木材') / 400 - w) < .01);
+  for (const seed of [1, 7]) { const q = play({ days: 160, seed }).s; E.autoLimits(q); assert.equal(E.spare(q), 0); assert.ok(E.names.every(g => q.lim[g] >= 1)); }
+});
+test('1.4 以前的存檔：上限至少放得下現有存量，總和等於總容量', () => {
+  const s = play({ days: 200, seed: 1 }).s, o = JSON.parse(JSON.stringify(s)); o.lim = { 羊毛: 50 }; const t = E.load(o); assert.equal(t.news, 1); assert.ok(E.spare(t) >= 0 && E.spare(t) < 20); assert.ok(E.names.every(g => t.lim[g] >= t.st[g])); delete t.news; const u = E.load(JSON.parse(JSON.stringify(t))); assert.deepEqual(u.lim, t.lim); assert.equal(u.news, undefined);
 });

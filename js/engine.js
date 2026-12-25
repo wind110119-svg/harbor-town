@@ -1,5 +1,5 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, LIMIT, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE, SCENES } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE, SCENES } from './data.js';
 
 import { haul, setup, stock, clear, paidMen, manPay, depots, nearest, boxCap, room } from './haul.js';
 export const names = Object.keys(GOODS);
@@ -18,14 +18,14 @@ export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, optio
   for (let i = 0; i < first.ships; i++) s.ships.push(newShip(i));
   if (cfg.scene) return setScene(s, SCENES[cfg.scene]);
   for (const [k, c, r] of first.b) place(s, k, c, r, true);
-  setup(s); return s;
+  s.lim = evenLimits(s); setup(s); return s;
 }
 function setScene(s, q) {
   s.gold = q.gold; s.pop = q.pop; s.lv = q.lv; s.yr0 = -(q.yr || 0); s.sea = seasonIndex(s); s.ships = []; for (let i = 0; i < q.ships; i++) s.ships.push(newShip(i)); for (const g of names) s.st[g] = q.st[g] || 0;
   for (const need of NEEDS) if (s.pop >= need.from) s.over[need.g] = 1;
   for (const [k, n] of [...q.b].sort((a, b) => !!BUILDINGS[b[0]].house - !!BUILDINGS[a[0]].house)) for (let i = 0; i < n; i++) { const p = findSpot(s, k, 13, 21); if (p) place(s, k, p.c, p.r, true); }
   for (let i = 0; i < (q.ruin || 0); i++) { const a = s.b.filter(burnable); a[(i * 5) % a.length].ruin = 1; }
-  s.comfort = comfort(s); setup(s); return s;
+  s.lim = evenLimits(s); s.comfort = comfort(s); setup(s); return s;
 }
 /** 正在進行的劇本；過關後選擇自由經營就沒有了 */
 export const scene = s => (s.cfg.scene && !s.free ? SCENES[s.cfg.scene] : null);
@@ -128,9 +128,31 @@ export const mood = s => s.sat * (0.6 + 0.4 * s.comfort);
 export const cap = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].room || 0), PORTS[s.lv].cap);
 export const used = s => { let n = 0; for (const g of names) n += s.st[g]; return n; };
 export const space = s => Math.max(0, cap(s) - used(s));
-/** 單項上限：玩家設定的，或總容量的固定比例 */
-export const limit = (s, g) => Math.min(cap(s), s.lim[g] ?? Math.ceil(cap(s) * LIMIT));
-export function setLimit(s, g, n) { if (n === null) delete s.lim[g]; else s.lim[g] = Math.max(0, Math.min(cap(s), Math.round(n / 10) * 10)); }
+// 單項上限：20 種加起來不超過總容量，還沒分給商品的叫「未分配」
+export const limit = (s, g) => s.lim[g];
+export const spare = s => cap(s) - sum(s.lim);
+export const evenLimits = s => Object.fromEntries(names.map(g => [g, Math.floor(cap(s) / names.length)]));
+export function setLimit(s, g, n) { s.lim[g] = Math.max(0, Math.min(s.lim[g] + spare(s), Math.round(n))); }
+/** 全部一起加減 1；未分配的不夠每種各加 1 時不動 */
+export function moveLimits(s, n) { if (n > 0 && spare(s) < names.length) return false; for (const g of names) s.lim[g] = Math.max(0, s.lim[g] + n); return true; }
+/** 依比例把 n 件分給各商品，總和剛好是 n */
+function share(n, w) {
+  const t = sum(w), out = {}; for (const g of names) out[g] = Math.floor(n * w[g] / t);
+  let left = n - sum(out); for (const g of [...names].sort((a, b) => w[b] - w[a])) if (left > 0) { out[g]++; left--; } return out;
+}
+/** 拆掉倉庫後容量變小：未分配的不夠扣，就照比例縮小 */
+function shrinkLimits(s) { if (spare(s) < 0) s.lim = share(cap(s), s.lim); }
+/** 一鍵分配：依居民、工坊和建造的需要分完所有容量 */
+export function autoLimits(s) {
+  const r = rates(s), w = {}; for (const g of names) w[g] = Math.max(cap(s) * 0.01, target(s, g, r) * (r.make[g] >= r.use[g] ? 1 : 2), r.make[g] * 12); // 靠進口的多留一些
+  s.lim = share(cap(s), w);
+}
+/** 舊存檔：先放得下現有存量，剩下的平均分 */
+function keepLimits(s) {
+  const c = cap(s), low = Math.floor(c / names.length / 3), st = names.map(g => Math.ceil(s.st[g])), at = x => st.reduce((n, v) => n + Math.max(v, x), 0);
+  if (at(low) > c) { const w = {}; names.forEach((g, i) => { w[g] = Math.max(0, st[i] - low); }); const q = share(c - low * names.length, w); for (const g of names) s.lim[g] = low + q[g]; return; }
+  let x = low; while (at(x + 1) <= c) x++; names.forEach((g, i) => { s.lim[g] = Math.max(st[i], x); });
+}
 const skill = (h, k) => (h?.sk[k] || 0) * SKILLS[k].v;
 export const cargo = (s, h) => Math.round(PORTS[s.lv].cargo * (h ? SHIPS[h.k].cargo * (1 + skill(h, 'cargo')) : 1));
 export const shipSpeed = (s, h) => (has(s, '燈塔') ? 1.15 : active(s, 'storm') ? 0.5 : 1) * (h ? SHIPS[h.k].speed * (1 + skill(h, 'speed')) : 1);
@@ -228,7 +250,7 @@ export function demolish(s, id) {
   if (back) s.gold += Math.floor(d.cost / 2);
   if (back) for (const g in d.mat) s.st[g] += Math.floor(d.mat[g] / 2);
   if (back) clear(s, s.b[i]); if (d.depot) s.nextCrew = 0;
-  s.b.splice(i, 1); s.comfort = comfort(s); return true;
+  s.b.splice(i, 1); shrinkLimits(s); s.comfort = comfort(s); return true;
 }
 export function upgradePort(s) {
   const p = PORTS[s.lv + 1];
@@ -273,8 +295,9 @@ export function saleValue(s, c, g, n, wait = 0) {
 export const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 export const cityOpen = (s, c) => s.lv >= CITIES[c].lv;
 
-/** 每種商品建議留多少在倉庫 */
-export function reserve(s, g, r = rates(s)) {
+/** 每種商品建議留多少在倉庫；reserve 不超過上限 */
+export const reserve = (s, g, r) => Math.min(target(s, g, r), limit(s, g));
+export function target(s, g, r = rates(s)) {
   let n = r.use[g] * 15; const w = winterStock(s);
   if (w && (g === '蔬菜' || g === '小麥')) n = r.use[g] * (w + 8); else if (w && g === '衣服' && !isWinter(s)) n *= 1.6; // 秋天開始存過冬的份
   for (const x of NEEDS) if (x.g === g && s.pop < x.from && s.pop >= x.from * 0.8) n = Math.max(n, x.use * x.from / 100 * 15);
@@ -282,7 +305,7 @@ export function reserve(s, g, r = rates(s)) {
   if (s.pop >= 150 && (g === '磚塊' || g === '石材')) n = Math.max(n, s.lv >= 3 && s.pop >= 450 && s.lv < 4 ? 90 : 45);
   if (g === '工具' && s.lv < 4) n = Math.max(n, s.lv === 2 ? 12 : 42);
   if (g === '玻璃' && s.lv >= 3) n = Math.max(n, 15);
-  return Math.min(Math.ceil(n), limit(s, g));
+  return Math.ceil(n);
 }
 /** 途中的進口量，避免重複買 */
 const incoming = (s, g, skip) => s.ships.reduce((n, h) => n + (h !== skip && h.city ? (h.sold ? h.back[g] || 0 : h.buy[g] || 0) : 0), 0);
@@ -537,7 +560,8 @@ export function load(o) {
   s.ships = s.ships.map((h, i) => ({ ...newShip(i), ...h }));
   s.comfort = comfort(s); if (!Array.isArray(o.men)) { setup(s); s.gift = 2; } // 還沒有搬運的舊存檔：門口放滿原料，送兩座小倉庫
   for (const g of names) if (!(s.st[g] >= 0)) s.st[g] = 0;
-  if (!o.lim) { s.gift = Math.max(s.gift, Math.ceil((used(s) * 1.05 - cap(s)) / BUILDINGS.小倉庫.room)); s.news = 1; } // 還沒有總容量的舊存檔：不夠放就送小倉庫
+  if (!o.lim) { s.gift = Math.max(s.gift, Math.ceil((used(s) * 1.05 - cap(s)) / BUILDINGS.小倉庫.room)); } // 還沒有總容量的舊存檔：不夠放就送小倉庫
+  if (!o.lim || names.some(g => !(o.lim[g] >= 0)) || spare(s) < 0) { s.lim = {}; keepLimits(s); s.news = 1; } // 上限加起來還不等於總容量的舊存檔
   return s;
 }
 export const NEEDS_BY_NAME = Object.fromEntries(NEEDS.map(n => [n.g, n]));
