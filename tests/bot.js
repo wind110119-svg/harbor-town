@@ -12,15 +12,16 @@ export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, on
       let best = null;
       for (const c in CITIES) if (E.cityOpen(s, c)) {
         const p = E.suggest(s, c, h); if (E.sum(p.sell) + E.sum(p.buy) < 5) continue;
-        const v = E.estimate(s, c, p.sell, p.buy); let val = v.inc;
+        const v = E.estimate(s, c, p.sell, p.buy, h); let val = v.inc;
         for (const g in p.buy) val += p.buy[g] * CITIES[c].sells[g][1] * (s.st[g] < E.reserve(s, g) * .4 ? 3 : 1);
         val /= CITIES[c].days + 1; if (!best || val > best[0]) best = [val, c, p];
       }
-      if (best) E.sail(s, h, best[1], best[2].sell, best[2].buy);
+      if (best) E.sail(s, h, best[1], best[2].sell, best[2].buy, false, E.pirateRisk(s, best[1], h) > .25);
     }
     if (E.active(s, 'plague') && s.gold > E.doctorCost(s) * 3) E.callDoctor(s);
     E.upgradePort(s);
-    if (s.pop > 80) E.buyShip(s);
+    if (s.pop > 80) E.buyShip(s, s.ships.length < 2 ? '商船' : s.ships.length === 3 ? '武裝船' : '大貨船');
+    for (const h of s.ships) if (E.skillPoints(h) > 0) for (const k of ['cargo', 'speed', 'trade', 'guard']) if (E.learn(s, h, k)) break;
     const H = E.housing(s), T = Math.max(H, s.pop) * 1.1, free = E.workers(s) - E.jobs(s);
     const demand = g => { let d = 0; for (const n of NEEDS) if (n.g === g && T >= n.from * .95) d += n.use * T / 100; for (const k in BUILDINGS) d += (BUILDINGS[k].inp?.[g] || 0) * E.count(s, k) * .9; return d; };
     for (const k in BUILDINGS) if (BUILDINGS[k].mark && !E.has(s, k) && E.unlocked(s, k) && s.gold > BUILDINGS[k].cost * 1.3) { const p = E.findSpot(s, k, 13, 8); if (p) E.place(s, k, p.c, p.r); }

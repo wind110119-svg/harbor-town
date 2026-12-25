@@ -36,7 +36,7 @@ test('城鎮缺貨時漲價，充足時跌價', () => {
   s.city[c].s.陶器 = k; const p = E.wantRate(s, c, '陶器'); run(s, 20); assert.ok(E.wantRate(s, c, '陶器') > p, '用掉之後應該漲回來');
 });
 test('只有三座城鎮的舊存檔可以接著玩', () => {
-  const s = JSON.parse(JSON.stringify(play({ days: 150 }).s)); delete s.city.翠谷; delete s.city.雪松堡; for (const k of ['ev', 'orders', 'done', 'ch', 'nextEv', 'nextOrd', 'seed']) delete s[k]; s.mission = 9; s.stat = { trips: 9, earned: 5 }; const old = s.city.鐵岬.pop, t = E.load(s);
+  const s = JSON.parse(JSON.stringify(play({ days: 150 }).s)); delete s.city.翠谷; delete s.city.雪松堡; for (const k of ['ev', 'orders', 'done', 'ch', 'nextEv', 'nextOrd', 'seed']) delete s[k]; s.mission = 9; s.stat = { trips: 9, earned: 5 }; for (const h of s.ships) for (const k of ['k', 'xp', 'sk', 'cap', 'esc', 'hit']) delete h[k]; const old = s.city.鐵岬.pop, t = E.load(s);
   assert.equal(t.city.鐵岬.pop, old); assert.equal(t.city.翠谷.pop, CITIES.翠谷.pop); assert.equal(t.ch, 1); assert.ok(t.seed > 0 && t.nextEv > 100); run(t, 10); assert.ok(E.names.every(g => t.st[g] >= 0));
 });
 test('訂單交齊會付較高的價錢，城鎮人口增加；過期不扣錢', () => {
@@ -58,4 +58,12 @@ test('特殊建築只能蓋一座，效果有作用；成就會記錄一次', ()
 test('住宅附近有設施會提高品質，工坊會降低；品質影響成長', () => {
   const s = E.newGame(5); s.pop = 160; const h = s.b[0], a = E.homeComfort(s, h); assert.deepEqual(a.miss, ['水井', '市場']); E.place(s, '水井', 10, 22, true); E.place(s, '市場', 8, 22, true); const b = E.homeComfort(s, h); assert.equal(b.v, 1);
   const g = E.growRate(s); assert.ok(E.place(s, '磚窯', 11, 22, true) || E.place(s, '磚窯', 8, 20, true)); assert.ok(E.homeComfort(s, h).v < b.v); assert.ok(E.growRate(s) < g); const m = E.homeComfort(s, h).v; E.place(s, '花園', 10, 25, true); E.place(s, '花園', 7, 20, true); assert.ok(E.homeComfort(s, h).v > m);
+});
+test('船型影響速度和載貨；海盜會搶貨，護航和武裝船可以避免', () => {
+  const s = E.newGame(5); s.nextEv = s.nextOrd = 9999; s.ch = 9; s.b = []; s.pop = 300; s.lv = 3; s.gold = 1e5; const T = () => { fill(s); s.pop = 300; }; T(); const h = s.ships[0], n = E.cargo(s, h), d = E.tripDays(s, '鐵岬', h);
+  assert.ok(E.refit(s, h, '快船')); assert.ok(E.cargo(s, h) < n && E.tripDays(s, '鐵岬', h) < d); T(); E.refit(s, h, '商船'); s.ev.push({ k: 'pirates', c: '金沙港', until: 9999 });
+  let hit = 0; for (let i = 0; i < 12; i++) { T(); E.sail(s, h, '金沙港', { 陶器: 20 }, { 玻璃: 5 }); hit += run(s, 15.1).filter(e => e.e === 'pirate').length; } assert.ok(hit >= 3, '海盜次數 ' + hit);
+  for (let i = 0; i < 8; i++) { T(); E.sail(s, h, '金沙港', { 陶器: 20 }, {}, false, true); assert.equal(run(s, 15.1).filter(e => e.e === 'pirate').length, 0); }
+  assert.ok(E.capLevel(h) === 5 && E.skillPoints(h) === 4); assert.ok(E.learn(s, h, 'cargo') && E.learn(s, h, 'cargo') && !E.learn(s, h, 'cargo')); assert.ok(E.cargo(s, h) > n);
+  T(); E.refit(s, h, '武裝船'); assert.equal(E.pirateRisk(s, '金沙港', h), 0); T(); E.sail(s, h, '金沙港', { 陶器: 10 }, {}); assert.equal(run(s, 15.1).filter(e => e.e === 'chased').length, 1); assert.equal(s.ev.length, 0);
 });

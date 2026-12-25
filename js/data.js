@@ -73,7 +73,22 @@ export const PORTS = [
   { cap: 700, cargo: 60, ships: 3, cost: 2000, mat: { 磚塊: 30, 石材: 30, 工具: 10 }, pop: 200, note: '開放雪松堡和金沙港，每艘船載 60 件' },
   { cap: 1200, cargo: 90, ships: 5, cost: 6000, mat: { 磚塊: 80, 石材: 80, 工具: 40 }, pop: 500, note: '每艘船載 90 件，最多五艘船' },
 ];
-export const SHIP_COST = { cost: 600, mat: { 木材: 30 } };
+// speed、cargo：和商船比的倍率；risk：遇到海盜的機率倍率
+export const SHIPS = {
+  商船: { speed: 1, cargo: 1, risk: 1, cost: 600, mat: { 木材: 30 }, lv: 1, text: '速度和載貨都普通。' },
+  快船: { speed: 1.5, cargo: 0.7, risk: 0.5, cost: 1200, mat: { 木材: 40, 布料: 10 }, lv: 2, text: '速度快一半，載貨少三成，比較容易躲過海盜。適合趕訂單。' },
+  大貨船: { speed: 0.8, cargo: 1.6, risk: 1.3, cost: 2200, mat: { 木材: 80, 工具: 10 }, lv: 3, text: '載貨多六成，速度慢兩成。適合長途。' },
+  武裝船: { speed: 1, cargo: 0.8, risk: 0, cost: 2600, mat: { 木材: 60, 鐵: 20 }, lv: 3, text: '不怕海盜，還能趕走海盜領賞金。載貨少兩成。' },
+};
+export const CAPTAINS = ['阿海', '小帆', '老周', '青姐', '石頭'];
+export const CAPTAIN_DAYS = [0, 12, 36, 80, 150]; // 累積航行幾天升到 1～5 級，每升一級可以選一個技能
+export const SKILLS = {
+  speed: { t: '順風', d: '速度增加 12%', v: 0.12 }, cargo: { t: '堆貨', d: '載貨增加 12%', v: 0.12 },
+  trade: { t: '議價', d: '賣貨收入增加 6%', v: 0.06 }, guard: { t: '警戒', d: '海盜風險減少 40%', v: 0.4 },
+};
+export const SKILL_MAX = 2;
+// 海盜。lose：損失幾成貨物；escort：護航費 = 基本 + 每天；bounty：武裝船趕走海盜的賞金
+export const PIRATES = { pop: 180, risk: { 霧灣: 0, 翠谷: 0.03, 鐵岬: 0.08, 雪松堡: 0.14, 金沙港: 0.18 }, more: 3, lose: 0.4, escort: [15, 5], bounty: 300 };
 export const SHIP_NAMES = ['海鷗號', '白帆號', '晨星號', '藍鯨號', '遠風號'];
 
 // wants：每 100 人每天消耗與基準收購價；sells：每 100 人每天產量與基準售價
@@ -124,6 +139,7 @@ export const CHAPTERS = [
     { id: 'm11', t: '人口達到 500 人', d: '居民開始要求更多享受。', ok: s => s.pop >= 499.5, gold: 500 },
     { id: 'm12', t: '港口升到 4 級', d: '更大的船和倉庫。', ok: s => s.lv >= 4, gold: 500 },
     { id: 'v5', t: '和五座城鎮都做過生意', d: '每座城鎮想買和出售的商品都不同。', ok: s => Object.keys(CITIES).every(c => s.stat.visited[c]), gold: 400 },
+    { id: 'c3', t: '一位船長升到 3 級', d: '航行越久，船長的經驗越多，升級可以選技能。', ok: s => s.ships.some(h => h.xp >= CAPTAIN_DAYS[2]), gold: 400 },
     { id: 'b25', t: '蓋到 25 棟磚屋', d: '磚屋住得多，也省土地。', ok: s => s.b.filter(b => b.k === '磚屋').length >= 25, gold: 500 },
   ] },
   { name: '商會之都', gold: 3000, goals: [
@@ -144,6 +160,7 @@ export const EVENTS = {
   settlers: { name: '新移民', icon: 'pop', days: 0, pop: 60, w: 2, good: true, text: '一批新居民搬進空房。' },
   boom: { name: '大量收購', icon: 'coin', days: 12, pop: 40, w: 4, city: 'wants', good: true, text: '收購價漲到 1.5 倍。' },
   scarce: { name: '歉收', icon: 'bell', days: 12, pop: 80, w: 2, city: 'sells', text: '停止生產，售價漲到 1.5 倍。' },
+  pirates: { name: '海盜出沒', icon: 'pirate', days: 14, pop: 180, w: 3, place: true, text: '這條航線的海盜風險變成三倍。可以付錢護航，或派武裝船趕走海盜。' },
   sale: { name: '大拍賣', icon: 'coin', days: 10, pop: 60, w: 2, city: 'sells', good: true, text: '售價降到 6 折。' },
 };
 export const EVENT_RULES = { first: 10, gap: [9, 17], max: 2, doctor: 1.5 }; // doctor：每位居民的醫療費
@@ -170,6 +187,8 @@ export const ACHIEVEMENTS = [
   { id: 'friend', t: '城鎮之友', d: '讓一座週邊城鎮成長到最大', ok: s => Object.keys(CITIES).some(c => s.city[c].pop >= CITIES[c].max - 0.5) },
   { id: 'fast', t: '飛快的城市', d: '在第 280 天以前達到 1000 人', ok: s => s.pop >= 999.5 && s.day <= 280 },
   { id: 'big', t: '千人之城', d: '人口達到 1000 人', ok: s => s.pop >= 999.5 },
+  { id: 'pirate', t: '海盜剋星', d: '用武裝船趕走 3 次海盜', ok: s => s.stat.chased >= 3 },
+  { id: 'fleet', t: '王牌船隊', d: '五艘船的船長都升到 4 級', ok: s => s.ships.length >= 5 && s.ships.every(h => h.xp >= CAPTAIN_DAYS[3]) },
   { id: 'cozy', t: '宜居城市', d: '800 人以上，居住品質 95%', ok: s => s.pop >= 800 && s.comfort >= 0.95 },
   { id: 'mark1', t: '第一座地標', d: '蓋一座特殊建築', ok: s => MARKS.some(k => has(s, k)) },
   { id: 'mark6', t: '地標收藏家', d: '六座特殊建築都蓋好', ok: s => MARKS.every(k => has(s, k)) },

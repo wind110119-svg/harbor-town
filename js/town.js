@@ -1,6 +1,6 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
-import { MAP, BUILDINGS, GOODS, COMFORT } from './data.js';
-import { T, I, building, isShed, badge, svgDoc, ground, harbour, ship, tree } from './art.js';
+import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS } from './data.js';
+import { T, I, building, isShed, badge, svgDoc, ground, harbour, fleet, tree } from './art.js';
 import { occupied, isRoad, fits, efficiency, homeComfort, dist, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
@@ -43,7 +43,7 @@ export class Town {
     for (const g in GOODS) { add('b_' + g, badge(GOODS[g].icon), 28, 28, 3); add('x_' + g, badge(GOODS[g].icon, '#ff9a7a'), 28, 28, 3); }
     add('off', badge('pause', '#5b7282'), 28, 28, 3); add('full', badge('box', '#5b7282'), 28, 28, 3);
     for (let i = 0; i < 4; i++) add('t' + i, tree(18, 18, .75 + i * .13, i !== 1), 42, 42, 3);
-    for (let i = 0; i < 5; i++) add('s' + i, ship(0, 0, 0, SHIP_COL[i], .8), 48, 72, 3, -24, -36);
+    for (let i = 0; i < 5; i++) for (const k in SHIPS) add('s' + i + k, fleet(k, SHIP_COL[i]), 60, 90, 3, -30, -45);
     for (let i = 1; i < 5; i++) add('h' + i, harbour(i), 48 * i + 10, 50, 3);
     await Promise.all(j); this.dirty = true;
   }
@@ -105,7 +105,7 @@ export class Town {
     }
     const lack = this.layer ? [] : s.miss.filter(m => NEEDS_BY_NAME[m].basic); // 居民頭上顯示缺少的東西
     if (lack.length) s.b.forEach((b, i) => { if (BUILDINGS[b.k].house && i % 3 === 0) put('x_' + lack[i % lack.length], b.c * T + 13, b.r * T + 6 + Math.sin(now / 300 + i) * 2); });
-    s.ships.forEach((h, i) => { const p = this.shipPos(h, i, days(h)); if (!p) return; const q = sp['s' + i]; g.save(); g.globalAlpha = p[3]; g.translate(p[0], p[1] + Math.sin(now / 700 + i) * 1.2); g.rotate(p[2] * Math.PI / 180); g.drawImage(q.c, -24, -36, 48, 72); g.restore(); });
+    s.ships.forEach((h, i) => { const p = this.shipPos(h, i, days(h)); if (!p) return; const q = sp['s' + i + h.k]; g.save(); g.globalAlpha = p[3]; g.translate(p[0], p[1] + Math.sin(now / 700 + i) * 1.2); g.rotate(p[2] * Math.PI / 180); g.drawImage(q.c, -30, -45, 60, 90); g.restore(); });
     if (s.ev.some(e => e.k === 'storm')) { // 暴風雨
       g.fillStyle = 'rgba(23,50,74,.28)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(220,238,248,.55)'; g.lineWidth = 1.3; g.beginPath();
       for (let i = 0; i < 110; i++) { const w = x1 - x0, h = y1 - y0, x = x0 + hash(i, 7) * w, y = y0 + (hash(i, 8) * h + this.clock * 420) % h; g.moveTo(x, y); g.lineTo(x - 4, y + 15); } g.stroke();

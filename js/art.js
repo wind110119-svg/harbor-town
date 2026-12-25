@@ -38,6 +38,7 @@ I.sun = '<circle cx="12" cy="12" r="5" fill="#f0a92e"/><path d="M12 2v3M12 19v3M
 I.order = '<rect x="4" y="3" width="16" height="18" rx="2" fill="#fff0cf"/><path d="M7.500 8h9M7.500 12h9M7.500 16h5" stroke="#a86b41" stroke-width="1.800" stroke-linecap="round"/><circle cx="18" cy="18" r="4" fill="#c23a22"/>';
 I.star = '<path d="M7 2h10l-3 7h-4z" fill="#3b82b5"/><circle cx="12" cy="15" r="7" fill="#e09a1b"/><circle cx="12" cy="14.500" r="6" fill="#ffcf4a"/><path d="M12 10.500l1.300 2.600 2.900.4-2.100 2 .5 2.900-2.600-1.400-2.600 1.400.5-2.900-2.100-2 2.900-.4z" fill="#b97508"/>';
 I.heart = '<path d="M12 21C2 14 2 9 3.500 6.500 6 3 10.500 4 12 7.500 13.500 4 18 3 20.500 6.500 22 9 22 14 12 21z" fill="currentColor"/>';
+I.pirate = '<rect x="2" y="4" width="20" height="16" rx="2" fill="#17324a"/><circle cx="12" cy="10.500" r="4.200" fill="#fff"/><rect x="9.800" y="13" width="4.400" height="3" rx="1" fill="#fff"/><circle cx="10.500" cy="10.500" r="1.200" fill="#17324a"/><circle cx="13.500" cy="10.500" r="1.200" fill="#17324a"/><path d="M5 17l3-1.500M19 17l-3-1.500" stroke="#fff" stroke-width="1.600" stroke-linecap="round"/>';
 I.gear = '<path d="M12 2l2 3 3.500-.8.8 3.500L21.500 10v4l-3.200 2-.8 3.700-3.500-.7-2 3-2-3-3.500.7-.8-3.700L2.500 14v-4l3.200-2.300.8-3.500L10 5z" fill="currentColor"/><circle cx="12" cy="12" r="3.600" fill="#17324a"/>';
 I.pause = '<rect x="6" y="4" width="4.500" height="16" rx="1.500" fill="currentColor"/><rect x="13.500" y="4" width="4.500" height="16" rx="1.500" fill="currentColor"/>';
 I.play = '<path d="M7 4l13 8-13 8z" fill="currentColor"/>';
@@ -111,6 +112,11 @@ export function building(k, w, h, v = 0) {
   }
   return '';
 }
+/** 依船型調整外觀：快船細長、大貨船寬大、武裝船有砲 */
+export const fleet = (k, col) => {
+  const f = { 商船: [.8, .8], 快船: [.62, .86], 大貨船: [1.02, .95], 武裝船: [.86, .84] }[k];
+  return `<g transform="scale(${f[0]} ${f[1]})">${ship(0, 0, 0, col)}${k === '武裝船' ? [-16, 0, 16].map(y => `<rect x="-17" y="${y}" width="7" height="4" rx="1" fill="#2b2f36"/><rect x="10" y="${y}" width="7" height="4" rx="1" fill="#2b2f36"/>`).join('') : k === '大貨船' ? [-24, -2, 18].map(y => `<rect x="-6" y="${y}" width="12" height="8" fill="#b77f49" stroke="#7a5036"/>`).join('') : ''}</g>`;
+};
 export const badge = (n, tone = '#fff') => `<circle cx="13" cy="14.500" r="11.500" fill="#17324a" opacity=".3"/><circle cx="13" cy="13" r="11.500" fill="${tone}"/><g transform="translate(5 5) scale(.667)" color="#fff">${I[n]}</g>`;
 export const svgDoc = (body, w, h, x = 0, y = 0) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${body}</svg>`;
 

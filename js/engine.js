@@ -1,10 +1,10 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIP_COST, SHIP_NAMES, CITIES, CITY, MAP, START, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, START, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT } from './data.js';
 
 export const names = Object.keys(GOODS);
 
 export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1) {
-  const s = { v: 1, day: 0, gold: START.gold, pop: START.pop, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
+  const s = { v: 1, day: 0, gold: START.gold, pop: START.pop, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
   for (const g of names) s.st[g] = START.st[g] || 0;
   for (const c in CITIES) {
     const d = CITIES[c], q = s.city[c] = { pop: d.pop, s: {}, t: {}, share: 0.5 };
@@ -15,7 +15,7 @@ export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1) {
   place(s, '木屋', 10, 20, true); place(s, '木屋', 14, 20, true); place(s, '漁寮', 14, 25, true);
   return s;
 }
-const newShip = i => ({ n: SHIP_NAMES[i], city: null, t: 0, sold: false, sell: {}, buy: {}, load: {}, back: {}, rep: false, plan: null, last: null });
+const newShip = (i, k = '商船') => ({ n: SHIP_NAMES[i], k, cap: CAPTAINS[i], xp: 0, sk: {}, esc: false, hit: 0, city: null, t: 0, sold: false, sell: {}, buy: {}, load: {}, back: {}, rep: false, plan: null, last: null });
 
 /** 亂數種子存在存檔裡，重新讀檔也不會改變之後的事件 */
 function rnd(s) { s.seed = (s.seed * 16807) % 2147483647; return s.seed / 2147483647; }
@@ -45,7 +45,17 @@ export function comfort(s) { let n = 0, v = 0; for (const b of s.b) { const h = 
 /** 畫面上的滿意度：商品供應乘上居住品質 */
 export const mood = s => s.sat * (0.6 + 0.4 * s.comfort);
 export const cap = s => Math.round(PORTS[s.lv].cap * (has(s, '大倉庫') ? 1.4 : 1));
-export const cargo = s => PORTS[s.lv].cargo;
+const skill = (h, k) => (h?.sk[k] || 0) * SKILLS[k].v;
+export const cargo = (s, h) => Math.round(PORTS[s.lv].cargo * (h ? SHIPS[h.k].cargo * (1 + skill(h, 'cargo')) : 1));
+export const shipSpeed = (s, h) => (has(s, '燈塔') ? 1.15 : active(s, 'storm') ? 0.5 : 1) * (h ? SHIPS[h.k].speed * (1 + skill(h, 'speed')) : 1);
+/** 這艘船來回要幾天（不算途中的天氣變化） */
+export const tripDays = (s, c, h) => CITIES[c].days / shipSpeed(s, h);
+export const capLevel = h => CAPTAIN_DAYS.filter(d => h.xp >= d).length;
+export const skillPoints = h => capLevel(h) - 1 - sum(h.sk);
+export function learn(s, h, k) { if (skillPoints(h) < 1 || (h.sk[k] || 0) >= SKILL_MAX) return false; h.sk[k] = (h.sk[k] || 0) + 1; return true; }
+/** 這趟遇到海盜的機率 */
+export const pirateRisk = (s, c, h) => (s.pop < PIRATES.pop ? 0 : Math.min(0.9, PIRATES.risk[c] * (s.ev.some(e => e.k === 'pirates' && e.c === c) ? PIRATES.more : 1) * SHIPS[h.k].risk * (1 - skill(h, 'guard'))));
+export const escortCost = c => PIRATES.escort[0] + PIRATES.escort[1] * CITIES[c].days;
 export const count = (s, k) => s.b.reduce((n, b) => n + (b.k === k), 0);
 export const housing = s => Math.min(MAX_POP, s.b.reduce((n, b) => n + (BUILDINGS[b.k].house || 0), 0));
 export const jobs = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off ? WORKERS : 0), 0);
@@ -134,9 +144,15 @@ export function upgradePort(s) {
   if (!p || s.pop < p.pop - 0.5 || !canPay(s, p.cost, p.mat)) return false;
   pay(s, p.cost, p.mat); s.lv++; return true;
 }
-export function buyShip(s) {
-  if (s.ships.length >= PORTS[s.lv].ships || !canPay(s, SHIP_COST.cost, SHIP_COST.mat)) return false;
-  pay(s, SHIP_COST.cost, SHIP_COST.mat); s.ships.push(newShip(s.ships.length)); return true;
+export function buyShip(s, k = '商船') {
+  const d = SHIPS[k]; if (s.lv < d.lv || s.ships.length >= PORTS[s.lv].ships || !canPay(s, d.cost, d.mat)) return false;
+  pay(s, d.cost, d.mat); s.ships.push(newShip(s.ships.length, k)); return true;
+}
+/** 改造船型：舊船折抵一半價錢，船長留任 */
+export const refitCost = (h, k) => Math.max(0, SHIPS[k].cost - Math.floor(SHIPS[h.k].cost / 2));
+export function refit(s, h, k) {
+  const d = SHIPS[k], v = refitCost(h, k); if (h.city || h.k === k || s.lv < d.lv || !canPay(s, v, d.mat)) return false;
+  pay(s, v, d.mat); h.k = k; return true;
 }
 
 // ---------- 貿易 ----------
@@ -181,10 +197,10 @@ const incoming = (s, g, skip) => s.ships.reduce((n, h) => n + (h !== skip && h.c
 
 /** 幫玩家安排一趟：賣多的，買缺的 */
 export function suggest(s, c, ship) {
-  const r = rates(s), d = CITIES[c], max = cargo(s), sell = {}, buy = {}; let sp = max;
+  const r = rates(s), d = CITIES[c], max = cargo(s, ship), one = tripDays(s, c, ship) / 2, sell = {}, buy = {}; let sp = max;
   const cand = Object.keys(d.wants).map(g => [g, Math.floor(s.st[g] - reserve(s, g, r))]).filter(x => x[1] >= 1);
   const step = 5, taken = {};
-  for (const o of ordersFor(s, c, d.days / 2)) { // 訂單優先，但不動用居民 5 天內要用的
+  for (const o of ordersFor(s, c, one)) { // 訂單優先，但不動用居民 5 天內要用的
     const other = s.ships.reduce((n, h) => n + (h !== ship && h.city === c && !h.sold ? h.load[o.g] || 0 : 0), 0);
     const k = Math.floor(Math.min(sp, o.n - o.got - other, s.st[o.g] - r.use[o.g] * 5 - (taken[o.g] || 0))); if (k > 0) { taken[o.g] = (taken[o.g] || 0) + k; sp -= k; }
   }
@@ -198,7 +214,7 @@ export function suggest(s, c, ship) {
     if (!best) break; taken[best[0]] = (taken[best[0]] || 0) + best[1]; sp -= best[1];
   }
   for (const g in taken) sell[g] = taken[g];
-  let rev = 0; for (const g in sell) rev += saleValue(s, c, g, sell[g], d.days / 2);
+  let rev = 0; for (const g in sell) rev += saleValue(s, c, g, sell[g], one);
   let bud = s.gold * 0.5 + rev * 0.6; // 留一些錢蓋房子和發薪資
   sp = max;
   const lack = Object.keys(d.sells).map(g => {
@@ -211,27 +227,30 @@ export function suggest(s, c, ship) {
   }
   return { sell, buy };
 }
-export function estimate(s, c, sell, buy) {
-  let inc = 0, out = 0;
-  for (const g in sell) inc += saleValue(s, c, g, sell[g], CITIES[c].days / 2);
+export function estimate(s, c, sell, buy, h) {
+  let inc = 0, out = 0; const one = tripDays(s, c, h) / 2;
+  for (const g in sell) inc += saleValue(s, c, g, sell[g], one) * (1 + skill(h, 'trade'));
   for (const g in buy) out += buyCost(s, c, g, Math.min(buy[g], Math.floor(s.city[c].t[g])));
   return { inc: Math.round(inc), out: Math.round(out) };
 }
 /** rep: false 不重複、'same' 重複同樣貨物、'auto' 每趟重新安排 */
-export function sail(s, ship, c, sell, buy, rep = false) {
+export function sail(s, ship, c, sell, buy, rep = false, esc = false) {
   if (ship.city || !cityOpen(s, c)) return false;
-  const load = {}; let sp = cargo(s);
+  const load = {}, room = cargo(s, ship); let sp = room;
   for (const g in sell) { const n = Math.min(Math.floor(sell[g]), Math.floor(s.st[g]), sp); if (n > 0 && CITIES[c].wants[g]) { load[g] = n; s.st[g] -= n; sp -= n; } }
-  const b = {}; sp = cargo(s);
+  const b = {}; sp = room;
   for (const g in buy) { const n = Math.min(Math.floor(buy[g]), sp); if (n > 0 && CITIES[c].sells[g]) { b[g] = n; sp -= n; } }
   if (!sum(load) && !sum(b)) return false;
-  Object.assign(ship, { city: c, t: 0, sold: false, load, buy: b, back: {}, rep, plan: { c, sell: { ...sell }, buy: { ...buy } }, inc: 0, out: 0 });
+  // 出航時就決定會不會遇到海盜：hit 是航程走到幾成的時候，0 是平安
+  const risk = pirateRisk(s, c, ship), fee = escortCost(c); let hit = 0;
+  if (risk > 0) { if (esc && s.gold >= fee) s.gold -= fee; else if (rnd(s) < risk) hit = rnd(s) < 0.5 ? 0.25 : 0.75; }
+  Object.assign(ship, { hit, esc, city: c, t: 0, sold: false, load, buy: b, back: {}, rep, plan: { c, sell: { ...sell }, buy: { ...buy } }, inc: 0, out: 0 });
   return true;
 }
 function trade(s, h, ev) {
   const c = h.city, q = s.city[c]; s.stat.visited[c] = 1;
   for (const g in h.load) {
-    h.inc += saleValue(s, c, g, h.load[g]); let n = h.load[g];
+    h.inc += saleValue(s, c, g, h.load[g]) * (1 + skill(h, 'trade')); let n = h.load[g];
     for (const o of ordersFor(s, c)) if (o.g === g && n > 0) { const k = Math.min(n, o.n - o.got); o.got += k; n -= k; }
     q.s[g] += h.load[g];
   }
@@ -243,12 +262,19 @@ function trade(s, h, ev) {
     if (n > 0) { const v = buyCost(s, c, g, n); s.gold -= v; h.out += v; q.t[g] -= n; h.back[g] = n; }
   }
   h.sold = true;
+  const p = s.ev.find(e => e.k === 'pirates' && e.c === c);
+  if (p && h.k === '武裝船') { s.ev = s.ev.filter(e => e !== p); s.gold += PIRATES.bounty; s.stat.chased++; ev.push({ e: 'chased', ship: h.n, c, gold: PIRATES.bounty }); }
 }
-export const shipSpeed = s => (has(s, '燈塔') ? 1.15 : active(s, 'storm') ? 0.5 : 1);
+function robbed(s, h, ev) {
+  const box = h.sold ? h.back : h.load, lost = {}; h.hit = 0;
+  for (const g in box) { const n = Math.ceil(box[g] * PIRATES.lose); lost[g] = n; box[g] -= n; if (!box[g]) delete box[g]; }
+  if (sum(lost)) ev.push({ e: 'pirate', ship: h.n, c: h.city, lost });
+}
 function moveShips(s, dt, ev) {
   for (const h of s.ships) {
     if (h.city) {
-      const D = CITIES[h.city].days; h.t += dt * shipSpeed(s, h);
+      const D = CITIES[h.city].days, go = dt * shipSpeed(s, h), lv = capLevel(h); h.t += go; h.xp += dt; if (capLevel(h) > lv) ev.push({ e: 'captain', ship: h.n, cap: h.cap, lv: lv + 1, i: s.ships.indexOf(h) });
+      if (h.hit && h.t >= D * h.hit) robbed(s, h, ev);
       if (!h.sold && h.t >= D / 2) trade(s, h, ev);
       if (h.t >= D) {
         for (const g in h.back) s.st[g] = Math.min(cap(s), s.st[g] + h.back[g]);
@@ -260,13 +286,13 @@ function moveShips(s, dt, ev) {
     } else if (h.rep && h.plan) { // 自動航線：貨不夠時在港口等
       h.wait = (h.wait || 0) - dt; if (h.wait > 0) continue; h.wait = 0.5;
       const c = h.plan.c;
-      if (h.rep === 'auto') { const p = suggest(s, c, h); if (sum(p.sell) + sum(p.buy) >= Math.min(20, cargo(s) / 2)) sail(s, h, c, p.sell, p.buy, 'auto'); }
+      if (h.rep === 'auto') { const p = suggest(s, c, h); if (sum(p.sell) + sum(p.buy) >= Math.min(20, cargo(s, h) / 2)) sail(s, h, c, p.sell, p.buy, 'auto', h.esc); }
       else {
         const r = rates(s), plan = h.plan, sell = {}, buy = {};
         for (const g in plan.sell) { const n = Math.min(plan.sell[g], Math.floor(s.st[g] - r.use[g] * 10)); if (n > 0) sell[g] = n; }
         for (const g in plan.buy) { const n = Math.min(plan.buy[g], Math.floor(cap(s) - s.st[g])); if (n > 0) buy[g] = n; }
         const full = sum(plan.sell);
-        if ((!full || sum(sell) >= full * 0.5) && sail(s, h, c, sell, buy, 'same')) h.plan = plan;
+        if ((!full || sum(sell) >= full * 0.5) && sail(s, h, c, sell, buy, 'same', h.esc)) h.plan = plan;
       }
     }
   }
@@ -278,6 +304,7 @@ function startEvent(s, ev) {
   const free = housing(s) - s.pop, can = Object.keys(EVENTS).filter(k => s.pop >= EVENTS[k].pop && !active(s, k) && !(k === 'harvest' && active(s, 'drought')) && !(k === 'drought' && active(s, 'harvest')) && !(k === 'settlers' && free < 5));
   if (!can.length) return; let x = rnd(s) * can.reduce((n, k) => n + EVENTS[k].w, 0), k = can.find(q => (x -= EVENTS[q].w) < 0) || can[0]; const d = EVENTS[k], e = { k, until: s.day + d.days * (k === 'plague' && has(s, '醫院') ? 0.5 : 1) }; s.stat.events++;
   if (d.city) { e.c = pick(s, openCities(s)); e.g = pick(s, Object.keys(CITIES[e.c][d.city])); if (s.ev.some(q => q.c === e.c && q.g === e.g)) return; }
+  if (d.place) { e.c = pick(s, openCities(s).filter(c => PIRATES.risk[c] > 0)); if (!e.c) return; }
   if (k === 'settlers') { e.n = Math.round(Math.min(free, Math.max(5, s.pop * 0.06))); s.pop += e.n; } else s.ev.push(e);
   ev.push({ e: 'event', ...e });
 }
@@ -365,6 +392,8 @@ export function load(o) {
   }
   s.ev = s.ev.filter(e => EVENTS[e.k]); s.orders = s.orders.filter(o => CITIES[o.c]?.wants[o.g]);
   if (!PORTS[s.lv] || s.b.some(b => !BUILDINGS[b.k])) return null;
+  if (s.ships.some(h => h.k && !SHIPS[h.k])) return null;
+  s.ships = s.ships.map((h, i) => ({ ...newShip(i), ...h }));
   s.comfort = comfort(s);
   for (const g of names) if (!(s.st[g] >= 0)) s.st[g] = 0;
   return s;
