@@ -1,7 +1,7 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
 import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS } from './data.js';
-import { T, I, building, isShed, badge, svgDoc, ground, harbour, fleet, tree } from './art.js';
-import { occupied, isRoad, fits, efficiency, homeComfort, dist, NEEDS_BY_NAME } from './engine.js';
+import { T, I, building, isShed, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
+import { occupied, isRoad, fits, efficiency, homeComfort, dist, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
 export const BOX = { x: -110, y: -110, w: W + 220, h: H + 440 };
@@ -47,6 +47,8 @@ export class Town {
     for (let i = 1; i < 5; i++) add('h' + i, harbour(i), 48 * i + 10, 50, 3);
     await Promise.all(j); this.dirty = true;
   }
+  /** 換地圖時重畫地形 */
+  async setLand(s) { const list = terrain(s).list; this.lands = []; this.blocked = terrain(s).blocked; this.lands = await Promise.all(list.map(async t => ({ ...await raster(land(t), t.w * T, t.h * T, 2.5), px: t.c * T, py: t.r * T }))); this.dirty = true; }
   resize() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
     this.w = r.width; this.h = r.height; this.d = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d);
@@ -78,8 +80,9 @@ export class Town {
     const x0 = v.x - this.w / 2 / v.z - 60, x1 = v.x + this.w / 2 / v.z + 60, y0 = v.y - this.h / 2 / v.z - 60, y1 = v.y + this.h / 2 / v.z + 60;
     const seen = (x, y) => x > x0 - 60 && x < x1 && y > y0 - 60 && y < y1, put = (n, x, y, w, h) => { const q = sp[n]; g.drawImage(q.c, x, y, w || q.w, h || q.h); };
     g.imageSmoothingQuality = 'high'; put('ground', BOX.x, BOX.y);
+    for (const l of this.lands || []) if (l.px + l.w > x0 && l.px < x1 && l.py + l.h > y0 && l.py < y1) g.drawImage(l.c, l.px, l.py, l.w, l.h);
     const occ = occupied(s);
-    for (const t of this.trees) if (seen(t.x, t.y) && !occ.has(t.c + ',' + t.r)) { if (this.ghost) g.globalAlpha = .45; put('t' + t.k, t.x - 18, t.y - 18); g.globalAlpha = 1; }
+    for (const t of this.trees) if (seen(t.x, t.y) && !occ.has(t.c + ',' + t.r) && !this.blocked?.has(t.c + ',' + t.r)) { if (this.ghost) g.globalAlpha = .45; put('t' + t.k, t.x - 18, t.y - 18); g.globalAlpha = 1; }
     const lvS = sp['h' + s.lv]; g.drawImage(lvS.c, DOCK_X + 24, H + 4, lvS.w * .86, lvS.h * .86);
     // 行人
     const n = Math.min(this.men.length, Math.ceil(s.pop / 9));
@@ -115,7 +118,7 @@ export class Town {
     }
     if (this.ghost) {
       const G = this.ghost, D = BUILDINGS[G.k]; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.4)';
-      for (let r = Math.max(0, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
+      for (let r = Math.max(0, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r) && !this.blocked?.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
       const ok = fits(s, G.k, G.c, G.r, occ), x = G.c * T, y = G.r * T; g.fillStyle = ok ? 'rgba(190,255,140,.85)' : 'rgba(226,87,76,.75)'; g.fillRect(x - 3, y - 3, D.w * T + 6, D.h * T + 6);
       const range = D.serve || D.garden || COMFORT.noise[G.k], loud = !!COMFORT.noise[G.k];
       if (range) { // 影響範圍

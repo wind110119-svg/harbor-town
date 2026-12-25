@@ -110,7 +110,6 @@ export const PRICE = {
 // 地圖：道路把陸地分成 6×4 的街區，最下面是海
 export const MAP = { cols: 27, rows: 29, roadCols: [6, 13, 20], roadRows: [4, 9, 14, 19, 24] };
 
-export const START = { gold: 300, pop: 20, st: { 鹹魚: 40, 木材: 60 } };
 
 // 分段目標：同一章的目標可以用任何順序完成，全部完成就進入下一章
 export const CHAPTERS = [
@@ -193,3 +192,25 @@ export const ACHIEVEMENTS = [
   { id: 'mark1', t: '第一座地標', d: '蓋一座特殊建築', ok: s => MARKS.some(k => has(s, k)) },
   { id: 'mark6', t: '地標收藏家', d: '六座特殊建築都蓋好', ok: s => MARKS.every(k => has(s, k)) },
 ];
+
+// ---------- 新遊戲的選項 ----------
+// shrink、grow：人口減少與成長的速度；wage：薪資；sell：賣價；pirate：海盜風險；都是倍率
+export const LEVELS = {
+  輕鬆: { shrink: 0.5, grow: 1.15, wage: 0.8, sell: 1.1, pirate: 0.5, gold: 200, text: '缺貨時人口掉得慢，錢比較好賺。' },
+  普通: { shrink: 1, grow: 1, wage: 1, sell: 1, pirate: 1, gold: 0, text: '預設的平衡。' },
+  困難: { shrink: 1.8, grow: 0.9, wage: 1.25, sell: 0.9, pirate: 1.5, gold: -50, text: '薪資高、賣價低，缺貨時人口掉得快。' },
+};
+export const STARTS = {
+  漁村: { gold: 300, st: { 鹹魚: 40, 木材: 60 }, b: [['木屋', 10, 20], ['木屋', 14, 20], ['漁寮', 14, 25]], ships: 1, text: '兩棟木屋和一座漁寮。最容易上手。' },
+  伐木營地: { gold: 250, st: { 鹹魚: 80, 木材: 120 }, b: [['木屋', 10, 20], ['木屋', 14, 20], ['伐木場', 17, 27]], ships: 1, text: '木材很多，但要在鹹魚吃完前蓋好漁寮。' },
+  商人: { gold: 700, st: { 鹹魚: 60, 陶器: 25, 木材: 25 }, b: [['木屋', 10, 20], ['木屋', 14, 20], ['漁寮', 14, 25]], ships: 2, text: '一開始就有兩艘船和資金，但木材很少。' },
+};
+export const LANDS = {
+  平原: { text: '整片都是空地，最好規劃。' },
+  湖泊: { lakes: 6, text: '湖泊占去一些土地。漁寮蓋在湖邊產量多 35%，住宅品質多 10%。' },
+  丘陵: { rocks: 11, text: '岩石占去一些土地。採石場和黏土坑蓋在岩石旁，產量多 40%。' },
+  河谷: { lakes: 3, soils: 8, text: '有湖泊，也有沃土。菜園和麥田蓋在沃土上，產量多 40%。' },
+};
+export const SITE = { 漁寮: ['lake', 0.35, '湖邊'], 採石場: ['rock', 0.4, '岩石旁'], 黏土坑: ['rock', 0.4, '岩石旁'], 菜園: ['soil', 0.4, '沃土上'], 麥田: ['soil', 0.4, '沃土上'] };
+export const LAKE_VIEW = 0.1;
+export const MARKETS = { 固定: '每座城鎮的行情都和介紹一樣。', 隨機: '每座城鎮的人口和各種商品的行情都不同，要重新找賺錢的航線。' };

@@ -1,8 +1,8 @@
 // 用簡單規則玩遊戲，檢查平衡與能不能玩到最後。使用和玩家相同的操作。
 import * as E from '../js/engine.js';
 import { BUILDINGS, NEEDS, PORTS, CITIES, COMFORT, MAX_POP } from '../js/data.js';
-export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, onEvent, long } = {}) {
-  const s = E.newGame(seed), log = []; const dt = 0.05; let next = 0;
+export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, options, onEvent, long } = {}) {
+  const s = E.newGame(seed, options), log = []; const dt = 0.05; let next = 0;
   for (let i = 0; i < days / dt; i++) {
     for (const e of E.step(s, dt)) { onEvent?.(e, s); if (e.e === 'goal') log.push([Math.round(s.day), e.t, Math.round(s.pop)]); }
     if (s.day < next) continue; next = s.day + skill;

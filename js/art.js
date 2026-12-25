@@ -147,5 +147,13 @@ export function ground(m, box) {
   }
   return s;
 }
+/** 湖泊、岩石和沃土 */
+export function land(t) {
+  const W = t.w * T, H = t.h * T; let s = ''; seed = t.c * 31 + t.r * 7 + 5; const R = rnd; for (let i = 0; i < 5; i++) R();
+  if (t.k === 'lake') return `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="22" fill="#e3cd92"/><rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="19" fill="#7fdccd"/><rect x="11" y="11" width="${W - 22}" height="${H - 22}" rx="15" fill="#4fc0c2"/><path d="M${W * .3} ${H * .45}q6-5 12 0t12 0M${W * .55} ${H * .65}q6-5 12 0t12 0" stroke="#fff" stroke-width="1.800" fill="none" opacity=".7" stroke-linecap="round"/><circle cx="${W * .24}" cy="${H * .68}" r="4.500" fill="#5d9e3c"/><circle cx="${W * .31}" cy="${H * .74}" r="3.200" fill="#76b84c"/><circle cx="${W * .24}" cy="${H * .67}" r="1.500" fill="#f6b9c6"/>`;
+  if (t.k === 'soil') { s = `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="9" fill="#a98a55" opacity=".55"/>`; for (let i = 0; i < 26; i++) s += `<ellipse cx="${5 + R() * (W - 10)}" cy="${5 + R() * (H - 10)}" rx="${2 + R() * 3}" ry="1.500" fill="#7d5f35" opacity=".5"/>`; return s; }
+  for (const q of [[6, 24, 22, 22], [24, 8, 23, 24], [8, 8, 17, 15], [29, 31, 17, 15]]) { const [x, y, w, h] = q; s += `<path d="M${x + 4} ${y + 6}l${w * .3} -4 ${w * .6} 3 ${w * .14} ${h * .6} -${w * .4} ${h * .42} -${w * .55} -${h * .1}z" fill="#23431f" opacity=".28"/><path d="M${x} ${y + 3}l${w * .3} -5 ${w * .6} 3 ${w * .14} ${h * .6} -${w * .4} ${h * .42} -${w * .55} -${h * .1}z" fill="#a19d90"/><path d="M${x} ${y + 3}l${w * .3} -5 ${w * .6} 3 -${w * .3} ${h * .35}z" fill="#d0ccbe"/>`; }
+  return s;
+}
 /** 港務所，等級越高倉庫越多 */
 export const harbour = lv => { let s = ''; const g = []; for (let i = 0; i < lv; i++) g.push([i * 48, '#2f6c8c']); for (const q of g) s += roof(q[0] + 4, 4, 42, 38, q[1], { nc: true, v: true }); return s + `<circle cx="25" cy="23" r="12" fill="#fff"/><g transform="translate(16.500 14) scale(.71)" color="#2f6c8c">${I.sail}</g>`; };

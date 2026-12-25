@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, existsSync } from 'node:fs';
 import * as E from '../js/engine.js'; import { play } from './bot.js';
-import { GOODS, BUILDINGS, CITIES, MAX_POP, NEEDS, PORTS } from '../js/data.js';
+import { GOODS, BUILDINGS, CITIES, MAX_POP, NEEDS, PORTS, LANDS, STARTS } from '../js/data.js';
 const run = (s, days) => { const ev = []; for (let i = 0; i < days / .02; i++) ev.push(...E.step(s, .02)); return ev; };
 const fill = s => { for (const g of E.names) s.st[g] = E.cap(s); };
 test('剛好 20 種商品，每種都有來源和用途', () => {
@@ -36,7 +36,7 @@ test('城鎮缺貨時漲價，充足時跌價', () => {
   s.city[c].s.陶器 = k; const p = E.wantRate(s, c, '陶器'); run(s, 20); assert.ok(E.wantRate(s, c, '陶器') > p, '用掉之後應該漲回來');
 });
 test('只有三座城鎮的舊存檔可以接著玩', () => {
-  const s = JSON.parse(JSON.stringify(play({ days: 150 }).s)); delete s.city.翠谷; delete s.city.雪松堡; for (const k of ['ev', 'orders', 'done', 'ch', 'nextEv', 'nextOrd', 'seed']) delete s[k]; s.mission = 9; s.stat = { trips: 9, earned: 5 }; for (const h of s.ships) for (const k of ['k', 'xp', 'sk', 'cap', 'esc', 'hit']) delete h[k]; const old = s.city.鐵岬.pop, t = E.load(s);
+  const s = JSON.parse(JSON.stringify(play({ days: 150 }).s)); delete s.city.翠谷; delete s.city.雪松堡; for (const k of ['cfg', 'ev', 'orders', 'done', 'ch', 'nextEv', 'nextOrd', 'seed']) delete s[k]; s.mission = 9; s.stat = { trips: 9, earned: 5 }; for (const h of s.ships) for (const k of ['k', 'xp', 'sk', 'cap', 'esc', 'hit']) delete h[k]; const old = s.city.鐵岬.pop, t = E.load(s);
   assert.equal(t.city.鐵岬.pop, old); assert.equal(t.city.翠谷.pop, CITIES.翠谷.pop); assert.equal(t.ch, 1); assert.ok(t.seed > 0 && t.nextEv > 100); run(t, 10); assert.ok(E.names.every(g => t.st[g] >= 0));
 });
 test('訂單交齊會付較高的價錢，城鎮人口增加；過期不扣錢', () => {
@@ -66,4 +66,12 @@ test('船型影響速度和載貨；海盜會搶貨，護航和武裝船可以�
   for (let i = 0; i < 8; i++) { T(); E.sail(s, h, '金沙港', { 陶器: 20 }, {}, false, true); assert.equal(run(s, 15.1).filter(e => e.e === 'pirate').length, 0); }
   assert.ok(E.capLevel(h) === 5 && E.skillPoints(h) === 4); assert.ok(E.learn(s, h, 'cargo') && E.learn(s, h, 'cargo') && !E.learn(s, h, 'cargo')); assert.ok(E.cargo(s, h) > n);
   T(); E.refit(s, h, '武裝船'); assert.equal(E.pirateRisk(s, '金沙港', h), 0); T(); E.sail(s, h, '金沙港', { 陶器: 10 }, {}); assert.equal(run(s, 15.1).filter(e => e.e === 'chased').length, 1); assert.equal(s.ev.length, 0);
+});
+test('每種地圖、起點、行情和難度都能玩起來', () => {
+  for (const land of Object.keys(LANDS)) for (const start of Object.keys(STARTS)) { const { s } = play({ seed: 77, days: 130, options: { land, start, market: '隨機' } }); assert.ok(s.pop > 100, `${land} ${start} ${s.pop}`); }
+  for (const level of ['輕鬆', '困難']) { const { s } = play({ seed: 9, days: 700, options: { level, land: '湖泊', market: '隨機' } }); assert.ok(s.pop >= 999, `${level} ${s.pop}`); }
+});
+test('地形固定由種子決定，不能蓋在湖上；湖邊漁寮有加成；存檔可讀回', () => {
+  const s = E.newGame(42, { land: '湖泊' }), t = E.terrain(s); assert.equal(t.list.length, 6); const l = t.list[0]; assert.equal(E.fits(s, '水井', l.c, l.r), false); assert.equal(E.siteBonus(s, { k: '漁寮', c: l.c + 4, r: l.r }) || E.siteBonus(s, { k: '漁寮', c: l.c - 2, r: l.r }), .35);
+  const q = E.load(JSON.parse(JSON.stringify(s))); assert.deepEqual(E.terrain(q).list, t.list); assert.equal(E.load({ ...s, cfg: { land: '月球' } }), null);
 });
