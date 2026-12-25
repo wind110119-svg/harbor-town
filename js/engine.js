@@ -1,10 +1,10 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIP_COST, SHIP_NAMES, CITIES, CITY, MAP, START, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIP_COST, SHIP_NAMES, CITIES, CITY, MAP, START, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS } from './data.js';
 
 export const names = Object.keys(GOODS);
 
 export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1) {
-  const s = { v: 1, day: 0, gold: START.gold, pop: START.pop, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {} }, sat: 1, miss: [] };
+  const s = { v: 1, day: 0, gold: START.gold, pop: START.pop, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0 }, ach: {}, sat: 1, miss: [] };
   for (const g of names) s.st[g] = START.st[g] || 0;
   for (const c in CITIES) {
     const d = CITIES[c], q = s.city[c] = { pop: d.pop, s: {}, t: {}, share: 0.5 };
@@ -27,18 +27,19 @@ export const active = (s, k) => s.ev.some(e => e.k === k);
 const makeRate = (s, k) => { const farm = k === '菜園' || k === '麥田'; return farm && active(s, 'harvest') ? 1.6 : farm && active(s, 'drought') ? 0.5 : k === '漁寮' && active(s, 'storm') ? 0.5 : 1; };
 export const useRate = (s, g) => ((g === '麵包' || g === '啤酒') && active(s, 'feast') ? 2 : 1);
 const cityEvent = (s, c, g, k) => s.ev.some(e => e.k === k && e.c === c && e.g === g);
-export const growRate = s => (active(s, 'plague') ? 0 : active(s, 'feast') ? 2 : 1);
+export const has = (s, k) => s.b.some(b => b.k === k);
+export const growRate = s => (active(s, 'plague') ? 0 : active(s, 'feast') ? 2 : 1) * (has(s, '大教堂') ? 1.4 : 1);
 
 // ---------- 查詢 ----------
-export const cap = s => PORTS[s.lv].cap;
+export const cap = s => Math.round(PORTS[s.lv].cap * (has(s, '大倉庫') ? 1.4 : 1));
 export const cargo = s => PORTS[s.lv].cargo;
 export const count = (s, k) => s.b.reduce((n, b) => n + (b.k === k), 0);
 export const housing = s => Math.min(MAX_POP, s.b.reduce((n, b) => n + (BUILDINGS[b.k].house || 0), 0));
 export const jobs = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off ? WORKERS : 0), 0);
-const staff = s => POP.workers * (active(s, 'plague') ? 0.75 : 1);
+const staff = s => POP.workers * (active(s, 'plague') && !has(s, '醫院') ? 0.75 : 1);
 export const workers = s => Math.floor(s.pop * staff(s));
 export const efficiency = s => Math.min(1, s.pop * staff(s) / Math.max(1, jobs(s)));
-export const taxes = s => POP.tax * s.pop * s.sat;
+export const taxes = s => POP.tax * s.pop * s.sat * (has(s, '大教堂') ? 1.25 : 1);
 export const wages = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off ? POP.upkeep[s.lv] : 0), 0);
 export const activeNeeds = s => NEEDS.filter(n => s.pop >= n.from);
 
@@ -94,7 +95,7 @@ export function findSpot(s, k, c0, r0) {
 export const unlocked = (s, k) => s.pop >= BUILDINGS[k].pop - 0.5 || count(s, k) > 0;
 export function place(s, k, c, r, free) {
   const d = BUILDINGS[k];
-  if (!fits(s, k, c, r)) return false;
+  if (!fits(s, k, c, r) || (d.mark && has(s, k))) return false;
   if (!free) { if (d.upgradeOf || !unlocked(s, k) || !canPay(s, d.cost, d.mat)) return false; pay(s, d.cost, d.mat); }
   s.b.push({ id: s.nid++, k, c, r }); return true;
 }
@@ -127,7 +128,7 @@ const sellCap = (s, c, g) => CITIES[c].sells[g][0] * s.city[c].pop / 100 * CITY.
 export function sellValue(s, c, g, n) {
   const base = CITIES[c].wants[g][1], m = wantCap(s, c, g); let q = s.city[c].s[g], v = 0;
   for (let i = 0; i < n; i++, q++) v += base * PRICE.want(q / m);
-  return v * (cityEvent(s, c, g, 'boom') ? 1.5 : 1);
+  return v * (cityEvent(s, c, g, 'boom') ? 1.5 : 1) * (has(s, '交易所') ? 1.08 : 1);
 }
 export function buyCost(s, c, g, n) {
   const base = CITIES[c].sells[g][1], m = sellCap(s, c, g); let q = s.city[c].t[g], v = 0;
@@ -216,7 +217,7 @@ function trade(s, h, ev) {
     for (const o of ordersFor(s, c)) if (o.g === g && n > 0) { const k = Math.min(n, o.n - o.got); o.got += k; n -= k; }
     q.s[g] += h.load[g];
   }
-  for (const o of s.orders) if (o.got >= o.n) { s.stat.orders++; q.pop = Math.min(CITIES[c].max, q.pop * (1 + ORDER_RULES.grow)); ev.push({ e: 'orderDone', c: o.c, g: o.g, n: o.n, bonus: o.bonus }); }
+  for (const o of s.orders) if (o.got >= o.n) { s.stat.orders++; s.stat.streak++; q.pop = Math.min(CITIES[c].max, q.pop * (1 + ORDER_RULES.grow)); ev.push({ e: 'orderDone', c: o.c, g: o.g, n: o.n, bonus: o.bonus }); }
   s.orders = s.orders.filter(o => o.got < o.n);
   s.gold += h.inc; h.load = {};
   for (const g in h.buy) {
@@ -225,14 +226,15 @@ function trade(s, h, ev) {
   }
   h.sold = true;
 }
+export const shipSpeed = s => (has(s, '燈塔') ? 1.15 : active(s, 'storm') ? 0.5 : 1);
 function moveShips(s, dt, ev) {
   for (const h of s.ships) {
     if (h.city) {
-      const D = CITIES[h.city].days; h.t += dt * (active(s, 'storm') ? 0.5 : 1);
+      const D = CITIES[h.city].days; h.t += dt * shipSpeed(s, h);
       if (!h.sold && h.t >= D / 2) trade(s, h, ev);
       if (h.t >= D) {
         for (const g in h.back) s.st[g] = Math.min(cap(s), s.st[g] + h.back[g]);
-        s.stat.trips++; s.stat.earned += h.inc - h.out;
+        s.stat.trips++; s.stat.earned += h.inc - h.out; s.stat.best = Math.max(s.stat.best, h.inc - h.out);
         h.last = { c: h.city, inc: Math.round(h.inc), out: Math.round(h.out), back: h.back };
         ev.push({ e: 'home', ship: h.n, ...h.last, rep: h.rep });
         h.city = null; h.t = 0; h.wait = 0;
@@ -256,13 +258,13 @@ function moveShips(s, dt, ev) {
 const openCities = s => Object.keys(CITIES).filter(c => cityOpen(s, c));
 function startEvent(s, ev) {
   const free = housing(s) - s.pop, can = Object.keys(EVENTS).filter(k => s.pop >= EVENTS[k].pop && !active(s, k) && !(k === 'harvest' && active(s, 'drought')) && !(k === 'drought' && active(s, 'harvest')) && !(k === 'settlers' && free < 5));
-  if (!can.length) return; let x = rnd(s) * can.reduce((n, k) => n + EVENTS[k].w, 0), k = can.find(q => (x -= EVENTS[q].w) < 0) || can[0]; const d = EVENTS[k], e = { k, until: s.day + d.days };
+  if (!can.length) return; let x = rnd(s) * can.reduce((n, k) => n + EVENTS[k].w, 0), k = can.find(q => (x -= EVENTS[q].w) < 0) || can[0]; const d = EVENTS[k], e = { k, until: s.day + d.days * (k === 'plague' && has(s, '醫院') ? 0.5 : 1) }; s.stat.events++;
   if (d.city) { e.c = pick(s, openCities(s)); e.g = pick(s, Object.keys(CITIES[e.c][d.city])); if (s.ev.some(q => q.c === e.c && q.g === e.g)) return; }
   if (k === 'settlers') { e.n = Math.round(Math.min(free, Math.max(5, s.pop * 0.06))); s.pop += e.n; } else s.ev.push(e);
   ev.push({ e: 'event', ...e });
 }
 export const doctorCost = s => Math.round(s.pop * EVENT_RULES.doctor);
-export function callDoctor(s) { const v = doctorCost(s); if (!active(s, 'plague') || s.gold < v) return false; s.gold -= v; s.ev = s.ev.filter(e => e.k !== 'plague'); return true; }
+export function callDoctor(s) { const v = doctorCost(s); if (!active(s, 'plague') || s.gold < v) return false; s.gold -= v; s.stat.cured++; s.ev = s.ev.filter(e => e.k !== 'plague'); return true; }
 /** 只訂玩家拿得到的商品：有生產、有庫存，或能從別的城鎮買到 */
 function newOrder(s, ev) {
   const all = []; const r = rates(s);
@@ -277,14 +279,15 @@ function chance(s, ev) {
   for (const e of s.ev) if (s.day >= e.until) ev.push({ ...e, e: 'eventEnd' });
   s.ev = s.ev.filter(e => s.day < e.until);
   if (s.day >= s.nextEv) { s.nextEv = s.day + between(s, EVENT_RULES.gap); if (s.ev.length < EVENT_RULES.max) startEvent(s, ev); }
-  for (const o of s.orders) if (s.day > o.due) ev.push({ e: 'orderLate', c: o.c, g: o.g, got: o.got });
+  for (const o of s.orders) if (s.day > o.due) s.stat.streak = 0, ev.push({ e: 'orderLate', c: o.c, g: o.g, got: o.got });
   s.orders = s.orders.filter(o => s.day <= o.due);
-  if (s.day >= s.nextOrd) { s.nextOrd = s.day + between(s, ORDER_RULES.gap); if (s.orders.length < ORDER_RULES.max) newOrder(s, ev); }
+  if (s.day >= s.nextOrd) { s.nextOrd = s.day + between(s, ORDER_RULES.gap); if (s.orders.length < ORDER_RULES.max + has(s, '交易所')) newOrder(s, ev); }
 }
 // ---------- 目標 ----------
 export const chapter = s => CHAPTERS[s.ch];
 export const goal = s => chapter(s)?.goals.find(g => !s.done[g.id]);
 function goals(s, ev) {
+  if (Math.floor(s.day * 2) !== s.chk) { s.chk = Math.floor(s.day * 2); const C = cap(s); for (const a of ACHIEVEMENTS) if (!s.ach[a.id] && a.ok(s, C)) { s.ach[a.id] = Math.floor(s.day) + 1; ev.push({ e: 'ach', id: a.id, t: a.t }); } }
   const c = chapter(s); if (!c) return;
   for (const g of c.goals) if (!s.done[g.id] && g.ok(s)) { s.done[g.id] = 1; s.gold += g.gold; ev.push({ e: 'goal', id: g.id, t: g.t, gold: g.gold }); }
   if (c.goals.every(g => s.done[g.id])) { s.gold += c.gold; s.ch++; ev.push({ e: 'chapter', name: c.name, gold: c.gold, next: chapter(s)?.name }); }
@@ -311,7 +314,7 @@ export function step(s, dt) {
     const v = s.srv[n.g] = (s.srv[n.g] ?? 1) + ((y / x) - (s.srv[n.g] ?? 1)) * Math.min(1, dt * 2); // 半天左右的平均
     if (v < POP.servedOk) miss.push(n.g);
   }
-  for (const g of miss) if (!s.miss.includes(g)) ev.push({ e: 'out', g, basic: NEEDS.find(n => n.g === g).basic });
+  for (const g of miss) if (!s.miss.includes(g)) { const basic = !!NEEDS.find(n => n.g === g).basic; if (basic) s.stat.outs++; ev.push({ e: 'out', g, basic }); }
   s.miss = miss; s.sat = 1 - miss.length / act.length;
   const H = housing(s), bad = miss.some(g => NEEDS.find(n => n.g === g).basic), before = s.pop;
   if (bad || s.pop > H) s.pop = Math.max(POP.min, s.pop * (1 - POP.shrink * dt));
@@ -325,7 +328,7 @@ export function step(s, dt) {
     for (const g in d.wants) { const u = d.wants[g][0] * q.pop / 100; q.s[g] = Math.max(0, q.s[g] - u * dt); share += Math.min(1, q.s[g] / (u * 5)); n++; }
     for (const g in d.sells) q.t[g] = Math.min(sellCap(s, c, g), q.t[g] + (cityEvent(s, c, g, 'scarce') ? 0 : d.sells[g][0]) * q.pop / 100 * dt);
     q.share = share / n; const was = q.dir || 0; q.dir = q.share >= CITY.growAt ? 1 : q.share < CITY.shrinkAt ? -1 : 0;
-    if (q.dir > 0) q.pop = Math.min(d.max, q.pop * (1 + CITY.grow * dt)); else if (q.dir < 0) q.pop = Math.max(d.pop * CITY.floor, q.pop * (1 - CITY.shrink * dt));
+    if (q.dir > 0) q.pop = Math.min(d.max, q.pop * (1 + CITY.grow * (has(s, '港灣女神像') ? 2 : 1) * dt)); else if (q.dir < 0) q.pop = Math.max(d.pop * CITY.floor, q.pop * (1 - CITY.shrink * dt));
     if (q.dir < 0 && was >= 0) ev.push({ e: 'city', c });
   }
   moveShips(s, dt, ev); chance(s, ev); goals(s, ev);
@@ -337,7 +340,7 @@ export function load(o) {
   if (!o || o.v !== 1 || !Array.isArray(o.b) || !Array.isArray(o.ships) || !(o.pop > 0) || !(o.gold >= 0)) return null;
   const n = newGame(), s = { ...n, ...o, city: { ...n.city } };
   for (const c in n.city) { const q = o.city?.[c]; if (q?.pop > 0) s.city[c] = { ...n.city[c], ...q, s: { ...n.city[c].s, ...q.s }, t: { ...n.city[c].t, ...q.t } }; }
-  s.stat = { ...n.stat, ...o.stat };
+  s.stat = { ...n.stat, ...o.stat }; if (o.stat?.outs === undefined) s.stat.outs = 1; // 舊存檔沒有紀錄，不算「從不挨餓」
   if (!o.done) { // 0.2 以前的存檔：把舊目標換成新的章節，已領過的不再發
     for (let i = 0; i < (o.mission || 0); i++) s.done['m' + i] = 1; delete s.mission;
     s.nextEv = s.day + 4; s.nextOrd = s.day + 1; while (chapter(s)?.goals.every(g => s.done[g.id])) s.ch++;

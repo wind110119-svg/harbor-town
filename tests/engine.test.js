@@ -50,3 +50,8 @@ test('事件會影響產量、船速和價格，結束後恢復', () => {
   const p = E.sellValue(s, '霧灣', '陶器', 1); s.ev.push({ k: 'boom', c: '霧灣', g: '陶器', until: 99 }); assert.ok(Math.abs(E.sellValue(s, '霧灣', '陶器', 1) / p - 1.5) < .01);
   s.ev.push({ k: 'plague', until: 99 }); s.gold = 1000; const q = s.pop; run(s, 1); assert.equal(s.pop, q); assert.ok(E.callDoctor(s)); run(s, 1); assert.ok(s.pop > q);
 });
+test('特殊建築只能蓋一座，效果有作用；成就會記錄一次', () => {
+  const s = E.newGame(5); s.nextEv = s.nextOrd = 999; s.pop = 1000; s.gold = 1e6; s.lv = 4; fill(s); const c0 = E.cap(s), p = E.findSpot(s, '大倉庫', 13, 8); assert.ok(E.place(s, '大倉庫', p.c, p.r)); assert.equal(E.cap(s), c0 * 1.4); const q = E.findSpot(s, '大倉庫', 13, 8); fill(s); assert.equal(E.place(s, '大倉庫', q.c, q.r), false);
+  for (const k of ['大教堂', '港灣女神像', '交易所', '醫院', '燈塔']) { fill(s); const a = E.findSpot(s, k, 13, 8); assert.ok(E.place(s, k, a.c, a.r), k); }
+  assert.equal(run(s, 3).filter(e => e.e === 'ach' && e.id === 'mark6').length, 1);
+});

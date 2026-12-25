@@ -1,13 +1,13 @@
 // 用簡單規則玩遊戲，檢查平衡與能不能玩到最後。使用和玩家相同的操作。
 import * as E from '../js/engine.js';
 import { BUILDINGS, NEEDS, PORTS, CITIES, MAX_POP } from '../js/data.js';
-export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, onEvent } = {}) {
+export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, onEvent, long } = {}) {
   const s = E.newGame(seed), log = []; const dt = 0.05; let next = 0;
   for (let i = 0; i < days / dt; i++) {
     for (const e of E.step(s, dt)) { onEvent?.(e, s); if (e.e === 'goal') log.push([Math.round(s.day), e.t, Math.round(s.pop)]); }
     if (s.day < next) continue; next = s.day + skill;
     if (onDay) onDay(s);
-    if (s.pop >= MAX_POP - .5) break;
+    if (s.pop >= MAX_POP - .5 && !long) break;
     if (trade) for (const h of s.ships) if (!h.city) {
       let best = null;
       for (const c in CITIES) if (E.cityOpen(s, c)) {
@@ -23,6 +23,7 @@ export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, on
     if (s.pop > 80) E.buyShip(s);
     const H = E.housing(s), T = Math.max(H, s.pop) * 1.1, free = E.workers(s) - E.jobs(s);
     const demand = g => { let d = 0; for (const n of NEEDS) if (n.g === g && T >= n.from * .95) d += n.use * T / 100; for (const k in BUILDINGS) d += (BUILDINGS[k].inp?.[g] || 0) * E.count(s, k) * .9; return d; };
+    for (const k in BUILDINGS) if (BUILDINGS[k].mark && !E.has(s, k) && E.unlocked(s, k) && s.gold > BUILDINGS[k].cost * 1.3) { const p = E.findSpot(s, k, 13, 8); if (p) E.place(s, k, p.c, p.r); }
     let todo = null;
     for (const k in BUILDINGS) {
       const b = BUILDINGS[k]; if (!b.out || !E.unlocked(s, k)) continue; let d = demand(b.out[0]);

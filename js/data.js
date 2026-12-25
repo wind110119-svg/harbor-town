@@ -45,9 +45,15 @@ export const BUILDINGS = {
   陶坊: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 黏土: 2 }, out: ['陶器', 2], pop: 180 },
   鐵匠鋪: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 20, 石材: 10 }, inp: { 鐵: 1, 木材: 1 }, out: ['工具', 1], pop: 180 },
   家具坊: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 15, 石材: 10 }, inp: { 木材: 2 }, out: ['家具', 1], pop: 340 },
+  燈塔: { tab: 'mark', mark: true, w: 2, h: 2, cost: 2500, mat: { 木材: 40, 石材: 40 }, pop: 150, text: '船速加快 15%，暴風雨不會拖慢船隻。' },
+  大倉庫: { tab: 'mark', mark: true, w: 3, h: 2, cost: 3000, mat: { 木材: 80, 磚塊: 40 }, pop: 220, text: '每種商品可以多存 40%。' },
+  醫院: { tab: 'mark', mark: true, w: 3, h: 2, cost: 5000, mat: { 磚塊: 60, 玻璃: 8 }, pop: 320, text: '流行病時間減半，工人不會減少。' },
+  交易所: { tab: 'mark', mark: true, w: 3, h: 2, cost: 8000, mat: { 磚塊: 60, 石材: 60, 玻璃: 10 }, pop: 420, text: '賣貨收入增加 8%，同時可以有 4 張訂單。' },
+  大教堂: { tab: 'mark', mark: true, w: 4, h: 4, cost: 15000, mat: { 磚塊: 150, 石材: 150, 玻璃: 40 }, pop: 600, text: '人口成長加快 40%，稅收增加 25%。' },
+  港灣女神像: { tab: 'mark', mark: true, w: 3, h: 4, cost: 30000, mat: { 石材: 300, 工具: 80, 玻璃: 60 }, pop: 950, text: '五座城鎮的人口成長速度加倍。' },
 };
 export const WORKERS = 8;
-export const TABS = { home: '房屋', food: '食物', raw: '原料', work: '加工' };
+export const TABS = { home: '房屋', food: '食物', raw: '原料', work: '加工', mark: '特殊' };
 
 export const PORTS = [
   null,
@@ -131,3 +137,27 @@ export const EVENTS = {
 export const EVENT_RULES = { first: 10, gap: [9, 17], max: 2, doctor: 1.5 }; // doctor：每位居民的醫療費
 // 限時訂單。rate：收購價是平常價的幾倍；bonus：全部交齊時額外得到貨款的幾成；grow：那座城鎮增加的人口
 export const ORDER_RULES = { first: 6, gap: [6, 12], max: 3, rate: 1.4, bonus: 0.25, grow: 0.03, slack: [5, 12] };
+
+// 成就只留紀錄，不給金幣，重新開始後也會保留
+const has = (s, k) => s.b.some(b => b.k === k);
+const MARKS = Object.keys(BUILDINGS).filter(k => BUILDINGS[k].mark), MAKERS = Object.keys(BUILDINGS).filter(k => BUILDINGS[k].out);
+export const ACHIEVEMENTS = [
+  { id: 'gold1', t: '第一桶金', d: '持有 5,000 金幣', ok: s => s.gold >= 5000 },
+  { id: 'gold2', t: '富甲一方', d: '持有 50,000 金幣', ok: s => s.gold >= 50000 },
+  { id: 'trip', t: '一趟千金', d: '單趟航行淨賺 1,500 金幣', ok: s => s.stat.best >= 1500 },
+  { id: 'sea', t: '老練的船隊', d: '完成 100 趟航行', ok: s => s.stat.trips >= 100 },
+  { id: 'all', t: '百業俱興', d: '15 種生產建築都蓋過一座', ok: s => MAKERS.every(k => has(s, k)) },
+  { id: 'brick', t: '紅磚之城', d: '500 人以上，而且沒有木屋', ok: s => s.pop >= 500 && !has(s, '木屋') },
+  { id: 'needs', t: '豐衣足食', d: '800 人以上，十種需求全部供應', ok: s => s.pop >= 800 && !s.miss.length },
+  { id: 'never', t: '從不挨餓', d: '到 500 人都沒有缺過食物和衣服', ok: s => s.pop >= 500 && s.stat.outs === 0 },
+  { id: 'full', t: '倉滿為患', d: '10 種商品同時達到倉庫上限', ok: (s, cap) => Object.keys(GOODS).filter(g => s.st[g] >= cap - 1).length >= 10 },
+  { id: 'streak', t: '言出必行', d: '連續 8 張訂單都準時交齊', ok: s => s.stat.streak >= 8 },
+  { id: 'order', t: '最佳供應商', d: '完成 40 張訂單', ok: s => s.stat.orders >= 40 },
+  { id: 'event', t: '見過世面', d: '經歷 20 次事件', ok: s => s.stat.events >= 20 },
+  { id: 'cure', t: '妙手回春', d: '請醫生控制 3 次流行病', ok: s => s.stat.cured >= 3 },
+  { id: 'friend', t: '城鎮之友', d: '讓一座週邊城鎮成長到最大', ok: s => Object.keys(CITIES).some(c => s.city[c].pop >= CITIES[c].max - 0.5) },
+  { id: 'fast', t: '飛快的城市', d: '在第 280 天以前達到 1000 人', ok: s => s.pop >= 999.5 && s.day <= 280 },
+  { id: 'big', t: '千人之城', d: '人口達到 1000 人', ok: s => s.pop >= 999.5 },
+  { id: 'mark1', t: '第一座地標', d: '蓋一座特殊建築', ok: s => MARKS.some(k => has(s, k)) },
+  { id: 'mark6', t: '地標收藏家', d: '六座特殊建築都蓋好', ok: s => MARKS.every(k => has(s, k)) },
+];
