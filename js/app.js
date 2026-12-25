@@ -1,6 +1,6 @@
 // 畫面與操作。規則都在 engine.js，數值都在 data.js。
 import * as E from './engine.js';
-import { DAY_SECONDS, SPEEDS, MAX_POP, GOODS, CATS, NEEDS, POP, BUILDINGS, TABS, WORKERS, PORTS, SHIP_COST, CITIES, ACHIEVEMENTS, CHAPTERS, EVENTS, EVENT_RULES, ORDER_RULES, MAP } from './data.js';
+import { DAY_SECONDS, SPEEDS, MAX_POP, GOODS, CATS, NEEDS, POP, BUILDINGS, TABS, WORKERS, COMFORT, PORTS, SHIP_COST, CITIES, ACHIEVEMENTS, CHAPTERS, EVENTS, EVENT_RULES, ORDER_RULES, MAP } from './data.js';
 import { I, ic, building, svgDoc, T } from './art.js';
 import { Town } from './town.js';
 import { seaMap } from './sea.js';
@@ -34,7 +34,7 @@ const net = r => Object.fromEntries(E.names.map(g => [g, r.make[g] - r.use[g]]))
 /** 人口每天的變化 */
 function popRate() {
   const H = E.housing(s); if (s.miss.some(g => E.NEEDS_BY_NAME[g].basic) || s.pop > H + .5) return s.pop > POP.min ? -s.pop * POP.shrink : 0;
-  return s.miss.length || s.pop >= H ? 0 : POP.base + s.pop * POP.grow;
+  return s.miss.length || s.pop >= H ? 0 : (POP.base + s.pop * POP.grow) * E.growRate(s);
 }
 
 // ---------- 主畫面 ----------
@@ -48,12 +48,12 @@ function hud() {
   if (next) list.push({ g: next.g, q: s.st[next.g] < 10 ? 25 : 900, next: next.from }); list.push({ g: '木材', q: 500 }, { g: '工具', q: 5000 }, { g: '蔬菜', q: 6000, next: 40 }, { g: '麵包', q: 6001, next: 80 }, { g: '石材', q: 7000 });
   const top = []; for (const x of list.sort((a, b) => a.q - b.q)) if (top.length < 4 && !top.some(t => t.g === x.g)) top.push(x);
   html($('hud'), `<div class="row"><div class="pill"><span>第 ${n0(s.day + 1)} 天</span></div><button class="pill goal" data-a="mission">${ic('flag', 17)}<span>${m ? m.t : '全部目標完成'}</span></button><button class="pill gear" data-a="settings" aria-label="設定">${ic('gear', 19)}</button></div>
-  <button class="stats" data-a="people"><div class="st">${ic('pop', 30)}<div><b>${Math.floor(s.pop + .02)}<i>/${H}</i></b><small class="${cls(p)}">${p === 0 ? (s.pop >= H - .5 ? (H >= MAX_POP ? '最大人口' : '房屋滿了') : '停止成長') : '每天 ' + d1(p)}</small></div></div><div class="st">${ic(s.miss.length ? 'sad' : 'happy', 28)}<div><b>${Math.round(s.sat * 100)}%</b><small>滿意度</small></div></div><div class="st">${ic('coin', 28)}<div><b>${n0(s.gold)}</b><small class="${cls(inc)}">薪稅 ${d1(inc) || 0}</small></div></div></button>
+  <button class="stats" data-a="people"><div class="st">${ic('pop', 30)}<div><b>${Math.floor(s.pop + .02)}<i>/${H}</i></b><small class="${cls(p)}">${p === 0 ? (s.pop >= H - .5 ? (H >= MAX_POP ? '最大人口' : '房屋滿了') : '停止成長') : '每天 ' + d1(p)}</small></div></div><div class="st">${ic(s.miss.length || E.mood(s) < .7 ? 'sad' : 'happy', 28)}<div><b>${Math.round(E.mood(s) * 100)}%</b><small>滿意度</small></div></div><div class="st">${ic('coin', 28)}<div><b>${n0(s.gold)}</b><small class="${cls(inc)}">薪稅 ${d1(inc) || 0}</small></div></div></button>
   <div class="goods">${top.map(x => { const bad = s.miss.includes(x.g), dl = k[x.g] < -.01 && !x.next ? s.st[x.g] / -k[x.g] : null; return `<button class="g ${bad || (dl !== null && dl < 5) ? 'warn' : ''}" data-a="good" data-g="${x.g}">${gi(x.g, 24)}<div><b>${n0(s.st[x.g])}</b><small>${bad ? '缺貨' : x.next ? x.next + '人起' : dl !== null ? '剩' + n0(Math.min(999, dl)) + '天' : (d1(k[x.g]) || '+0') + '/天'}</small></div></button>`; }).join('')}<button class="g all" data-a="tab" data-t="store"><div><b>20</b><small>全部</small></div></button></div>${s.ev.length ? `<div class="evs">${s.ev.map((e, i) => `<button class="evp ${EVENTS[e.k].good ? 'good' : ''}" data-a="event" data-i="${i}">${evIcon(e, 20)}<span>${e.c ? e.c + EVENTS[e.k].name + e.g : EVENTS[e.k].name}，剩 ${Math.max(1, Math.ceil(e.until - s.day))} 天</span></button>`).join('')}</div>` : ''}`);
 }
 const evIcon = (e, z) => (e.g ? gi(e.g, z) : ic(EVENTS[e.k].icon, z));
 const SPEED_LABEL = [ic('pause', 20), '1×', '2×', '4×', '8×'];
-function side() { html($('side'), town.ghost || (sheet && tab === 'build') || tab === 'store' ? '' : `<div class="speed">${SPEED_LABEL.map((t, i) => `<button data-a="speed" data-i="${i}" class="${i === speed ? 'on' : ''}" aria-label="${i ? SPEEDS[i] + ' 倍速' : '暫停'}">${t}</button>`).join('')}</div>`); }
+function side() { html($('side'), town.ghost || (sheet && tab === 'build') || tab === 'store' ? '' : `${tab === 'town' ? `<button class="layer ${town.layer ? 'on' : ''}" data-a="layer" aria-label="顯示居住品質">${ic('heart', 24)}</button>` : ''}<div class="speed">${SPEED_LABEL.map((t, i) => `<button data-a="speed" data-i="${i}" class="${i === speed ? 'on' : ''}" aria-label="${i ? SPEEDS[i] + ' 倍速' : '暫停'}">${t}</button>`).join('')}</div>`); }
 function nav() {
   const idle = s.ships.filter(h => !h.city && !h.rep).length;
   html($('nav'), town.ghost ? '' : `<div class="nav ${tab === 'town' ? '' : 'flat'}">${[['town', 'town', '城鎮'], ['build', 'build', '建造'], ['sea', 'sail', '航海圖'], ['store', 'box', '倉庫']].map(t => `<button data-a="tab" data-t="${t[0]}" class="${t[0] === tab ? 'on' : ''}">${ic(t[1], 27)}${t[2]}${t[0] === 'sea' && idle ? `<i>${idle}</i>` : ''}</button>`).join('')}</div>`);
@@ -79,23 +79,30 @@ function rootOf(g) {
   return g;
 }
 const flow = g => `<div class="flow">${chain(g).map(x => { const m = E.makerOf(x), c = E.sellerOf(x, s), bad = s.st[x] < 1; return `<div class="${bad ? 'bad' : ''}">${gi(x, 32)}${x}<small>${m ? m + (E.count(s, m) ? ' ' + E.count(s, m) : '：還沒蓋') : c + '進口'}</small><small>庫存 ${n0(s.st[x])}</small></div>`; }).join(ic('arrow', 17))}</div>`;
+/** 擺放時說明這個位置的影響 */
+function placeHint(G) {
+  const d = BUILDINGS[G.k], homes = s.b.filter(b => BUILDINGS[b.k].house), R = d.serve || d.garden || COMFORT.noise[G.k];
+  if (R) { const n = homes.filter(b => E.dist(b, G) <= R).length; return COMFORT.noise[G.k] ? (n ? `會吵到 ${n} 棟住宅` : '不會吵到住宅') : `涵蓋 ${n} 棟住宅`; }
+  if (d.house) { const q = E.homeComfort(s, G); return `居住品質 ${Math.round(q.v * 100)}%${q.miss.length ? '，附近缺' + q.miss.join('、') : q.noise.length ? '，太靠近' + [...new Set(q.noise)].join('、') : ''}`; }
+  return '拖曳到想要的位置';
+}
 const SHEETS = {
   build() {
     return `<div class="tabs">${Object.keys(TABS).map(t => `<button data-a="bt" data-t="${t}" class="${t === bt ? 'on' : ''}">${TABS[t]}</button>`).join('')}</div>${Object.keys(BUILDINGS).filter(k => BUILDINGS[k].tab === bt).map(k => {
       const d = BUILDINGS[k], open = E.unlocked(s, k), n = E.count(s, k), ing = d.inp ? Object.keys(d.inp).map(g => `${g} ${d.inp[g]}`).join('、') + ' → ' : '';
-      const text = d.mark ? d.text : d.house ? (d.upgradeOf ? `由木屋升級，可住 ${d.house} 人` : `可住 ${d.house} 人，人口上限 ${E.housing(s)} → ${Math.min(MAX_POP, E.housing(s) + d.house)}`) : `每天 ${ing}${d.out[0]} ${d.out[1]}`;
+      const text = d.text ? d.text : d.house ? (d.upgradeOf ? `由木屋升級，可住 ${d.house} 人` : `可住 ${d.house} 人，人口上限 ${E.housing(s)} → ${Math.min(MAX_POP, E.housing(s) + d.house)}`) : `每天 ${ing}${d.out[0]} ${d.out[1]}`;
       return `<button class="card ${open ? '' : 'lock'}" data-a="pick" data-k="${k}"><div class="em">${pic(k)}</div><div><b>${k}</b>${n && !d.mark ? `<span style="font-size:13.500px;color:var(--sub)">　已有 ${n} 座</span>` : ''}<small>${text}</small>${d.mark && n ? '<small class="up">已經蓋好了</small>' : open ? cost(d.cost, d.mat) : `<small class="dn">人口 ${d.pop} 人後開放</small>`}</div></button>`;
     }).join('')}`;
   },
   place() {
     const G = town.ghost, d = BUILDINGS[G.k], ok = E.fits(s, G.k, G.c, G.r), l = E.lacking(s, d.cost, d.mat);
-    return `<div class="place"><div><b style="font-size:18px">${G.k}</b><div style="font-size:14px;color:var(--sub)" class="${l.length || !ok ? 'dn' : ''}">${l.length ? lackText(l) : ok ? '拖曳到想要的位置' : '這裡不能蓋'}</div>${cost(d.cost, d.mat)}</div><button class="rb" data-a="cancel" aria-label="取消">${ic('x', 24)}</button><button class="rb ok" data-a="put" aria-label="建造" ${ok && !l.length ? '' : 'disabled'}>${ic('ok', 28)}</button></div>`;
+    return `<div class="place"><div><b style="font-size:18px">${G.k}</b><div style="font-size:14px;color:var(--sub)" class="${l.length || !ok ? 'dn' : ''}">${l.length ? lackText(l) : ok ? placeHint(G) : '這裡不能蓋'}</div>${cost(d.cost, d.mat)}</div><button class="rb" data-a="cancel" aria-label="取消">${ic('x', 24)}</button><button class="rb ok" data-a="put" aria-label="建造" ${ok && !l.length ? '' : 'disabled'}>${ic('ok', 28)}</button></div>`;
   },
   info({ id }) {
     const b = s.b.find(q => q.id === id); if (!b) return null; const d = BUILDINGS[b.k], up = BUILDINGS.磚屋, half = `退回 ${Math.floor(d.cost / 2)} 金幣和一半建材`;
     let t = '';
-    if (d.mark) t = `<p class="up" style="font-size:17px">${d.text}</p>`;
-    else if (d.house) { t = `<p>可以住 ${d.house} 人。全城住了 ${n0(s.pop)} 人，上限 ${E.housing(s)} 人。</p>`; if (b.k === '木屋') { const l = E.lacking(s, up.cost, up.mat), o = E.unlocked(s, '磚屋'); t += `<button class="btn" data-a="upgrade" ${o && !l.length ? '' : 'disabled'}>升級成磚屋，可住 40 人</button><div style="display:flex;justify-content:center">${cost(up.cost, up.mat)}</div>${o ? '' : `<p class="dn" style="text-align:center">人口 ${up.pop} 人後開放</p>`}`; } }
+    if (d.text) t = `<p class="up" style="font-size:17px">${d.text}</p>`;
+    else if (d.house) { t = `<p>可以住 ${d.house} 人。全城住了 ${n0(s.pop)} 人，上限 ${E.housing(s)} 人。</p>`; const q = E.homeComfort(s, b); t += `<div class="kv"><span>居住品質</span><span class="${q.v >= .8 ? 'up' : 'dn'}">${Math.round(q.v * 100)}%</span></div>${COMFORT.needs.filter(n => s.pop >= n.from).map(n => `<div class="kv"><span>${n.k}</span><span class="${q.miss.includes(n.k) ? 'dn' : ''}">${q.miss.includes(n.k) ? '附近沒有' : '附近有'}</span></div>`).join('')}${q.noise.length ? `<div class="kv"><span>吵鬧的工坊</span><span class="dn">${[...new Set(q.noise)].join('、')}</span></div>` : ''}${q.garden ? '<div class="kv"><span>花園</span><span class="up">附近有</span></div>' : ''}`; if (b.k === '木屋') { const l = E.lacking(s, up.cost, up.mat), o = E.unlocked(s, '磚屋'); t += `<button class="btn" data-a="upgrade" ${o && !l.length ? '' : 'disabled'}>升級成磚屋，可住 40 人</button><div style="display:flex;justify-content:center">${cost(up.cost, up.mat)}</div>${o ? '' : `<p class="dn" style="text-align:center">人口 ${up.pop} 人後開放</p>`}`; } }
     else {
       const e = E.efficiency(s), st = b.off ? '你已暫停這座建築' : b.stop === 'full' ? `停工：倉庫的${d.out[0]}滿了` : GOODS[b.stop] ? `停工：缺${b.stop}` : e < .99 ? `人手不足，只有 ${Math.round(e * 100)}% 產量` : '正常生產';
       t = `<p class="${b.off || b.stop || e < .99 ? 'dn' : 'up'}">${st}</p><div class="flow">${d.inp ? Object.keys(d.inp).map(g => `<div class="${s.st[g] < 1 ? 'bad' : ''}">${gi(g, 32)}${g} ${d.inp[g]}<small>庫存 ${n0(s.st[g])}</small></div>`).join('') + ic('arrow', 17) : ''}<div>${gi(d.out[0], 32)}${d.out[0]} ${d.out[1]}<small>庫存 ${n0(s.st[d.out[0]])}</small></div></div><p class="sum2">以上是每天的數量。需要 ${WORKERS} 名工人，薪資每天 ${POP.upkeep[s.lv]} 金幣。</p><button class="btn alt" data-a="toggle">${b.off ? '恢復生產' : '暫停生產'}</button>`;
@@ -111,7 +118,7 @@ const SHEETS = {
   people() {
     const r = E.rates(s), H = E.housing(s), p = popRate(), j = E.jobs(s), w = E.workers(s), next = NEEDS.find(n => s.pop < n.from);
     const why = p > 0 ? '基本需求都有供應，人口正在成長。' : p < 0 ? (s.pop > H + .5 ? '房屋不夠住，人口正在減少。' : `缺少${s.miss.filter(g => E.NEEDS_BY_NAME[g].basic).join('、')}，人口正在減少。`) : s.miss.length ? `缺少${s.miss.join('、')}，人口停止成長。` : H >= MAX_POP ? '已經是最大人口。' : '房屋滿了，再蓋房屋就會繼續成長。';
-    return head('居民', ic('pop', 34)) + `<p class="${cls(p)}">${why}</p>${E.activeNeeds(s).map(n => `<button class="kv" style="width:100%" data-a="good" data-g="${n.g}"><span>${gi(n.g, 24)}${n.g}</span><span class="${s.miss.includes(n.g) ? 'dn' : ''}">${s.miss.includes(n.g) ? '缺貨' : '庫存 ' + n0(s.st[n.g])}，每天用 ${Math.round(n.use * s.pop / 10) / 10}</span></button>`).join('')}${next ? `<div class="kv"><span>${gi(next.g, 24)}${next.g}</span><span>${next.from} 人時開始需要</span></div>` : ''}<h3>工作與收支</h3><div class="kv"><span>工人</span><span class="${j > w ? 'dn' : ''}">需要 ${j}，現有 ${w}${j > w ? `，產量剩 ${Math.round(E.efficiency(s) * 100)}%` : ''}</span></div><div class="kv"><span>每天稅收</span><span>${Math.round(E.taxes(s) * 10) / 10} 金幣</span></div><div class="kv"><span>每天薪資</span><span>${E.wages(s)} 金幣</span></div><div class="kv"><span>貿易總收支</span><span>${n0(s.stat.earned)} 金幣</span></div>`;
+    return head('居民', ic('pop', 34)) + `<p class="${cls(p)}">${why}</p>${E.activeNeeds(s).map(n => `<button class="kv" style="width:100%" data-a="good" data-g="${n.g}"><span>${gi(n.g, 24)}${n.g}</span><span class="${s.miss.includes(n.g) ? 'dn' : ''}">${s.miss.includes(n.g) ? '缺貨' : '庫存 ' + n0(s.st[n.g])}，每天用 ${Math.round(n.use * s.pop / 10) / 10}</span></button>`).join('')}${next ? `<div class="kv"><span>${gi(next.g, 24)}${next.g}</span><span>${next.from} 人時開始需要</span></div>` : ''}<h3>居住品質</h3><button class="kv" style="width:100%" data-a="layer"><span style="color:var(--ink)">全城平均</span><span class="${s.comfort >= .8 ? 'up' : s.comfort < .55 ? 'dn' : ''}">${Math.round(s.comfort * 100)}%，點這裡看地圖</span></button><p class="sum2">品質越高，人口成長越快，稅收也越多。住宅附近需要：${COMFORT.needs.map(n => `${n.k}（${n.from} 人起）`).join('、')}。工坊太近會降低品質，花園可以提高。</p><h3>工作與收支</h3><div class="kv"><span>工人</span><span class="${j > w ? 'dn' : ''}">需要 ${j}，現有 ${w}${j > w ? `，產量剩 ${Math.round(E.efficiency(s) * 100)}%` : ''}</span></div><div class="kv"><span>每天稅收</span><span>${Math.round(E.taxes(s) * 10) / 10} 金幣</span></div><div class="kv"><span>每天薪資</span><span>${E.wages(s)} 金幣</span></div><div class="kv"><span>貿易總收支</span><span>${n0(s.stat.earned)} 金幣</span></div>`;
   },
   achievements() {
     const g = store.get(ACH) || {}, n = ACHIEVEMENTS.filter(a => s.ach[a.id] || g[a.id]).length;
@@ -158,7 +165,7 @@ const SHEETS = {
     return `<h2 style="text-align:center;font-size:25px;margin-bottom:8px">海港商會</h2><p>把 20 人的小漁港，經營成 1000 人的城鎮。</p><div class="kv" style="padding:7px 0"><span>${ic('pop', 28)}蓋房屋讓人口成長，需要的商品也會變多</span></div><div class="kv" style="padding:7px 0"><span>${ic('box', 28)}缺少食物或衣服，人口會慢慢減少</span></div><div class="kv" style="padding:7px 0"><span>${ic('sail', 28)}派船賣貨賺錢，買回自己做不出來的東西</span></div>${inst ? '' : '<p style="background:#fff5d6;border-radius:12px;padding:10px 12px;margin-top:12px">用 iPhone 玩：先按 Safari 的「分享」，選「加入主畫面」，再從主畫面打開。主畫面的存檔和 Safari 是分開的，所以先加入再開始玩。</p>'}<button class="btn" data-a="start">開始經營</button>`;
   },
   settings() {
-    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><button class="btn ${sure === 'reset' ? 'red' : 'alt'}" data-a="reset">${sure === 'reset' ? '確定刪除進度，重新開始？' : '重新開始'}</button><p class="sum2" style="text-align:center">試玩版 0.4</p>`;
+    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><button class="btn ${sure === 'reset' ? 'red' : 'alt'}" data-a="reset">${sure === 'reset' ? '確定刪除進度，重新開始？' : '重新開始'}</button><p class="sum2" style="text-align:center">試玩版 0.5</p>`;
   },
   end() { return head('1000 人的海港', ic('happy', 34)) + `<p>第 ${n0(s.day + 1)} 天，你的小漁港成為 1000 人的城鎮。貿易總收支 ${n0(s.stat.earned)} 金幣，共 ${s.stat.trips} 趟航行。</p><p>你可以繼續經營，也可以挑戰特殊建築、成就，或讓五座城鎮都成長到最大。</p><button class="btn" data-a="close">繼續經營</button>`; },
 };
@@ -188,6 +195,7 @@ const demoTap = k => { if (sure === k) return true; sure = k; drawSheet(true); r
 const ACT = {
   close: closeSheet, speed: d => setSpeed(+d.i), tab: d => goTab(d.t), bt: d => { bt = d.t; $('sheet').scrollTop = 0; drawSheet(); },
   mission: () => openSheet('mission'), people: () => openSheet('people'), settings: () => openSheet('settings'), port: () => openSheet('port'), good: d => openSheet('good', { g: d.g }), city: d => openSheet('city', { c: d.c }),
+  layer() { town.layer = !town.layer || !!sheet; if (sheet) { sheet = null; tab = 'town'; } if (town.layer) toast('heart', '數字是每棟住宅的居住品質'); draw(); },
   achievements: () => openSheet('achievements'),
   pick(d) {
     const b = BUILDINGS[d.k]; if (b.mark && E.has(s, d.k)) return toast('ok', `${d.k}已經蓋好了`); if (!E.unlocked(s, d.k)) return toast('pop', `人口 ${b.pop} 人後開放${d.k}`);
@@ -250,6 +258,7 @@ function onEvent(e) {
 }
 function warn() { // 新需求出現之前先提醒
   const n = NEEDS.find(q => q.from > s.pop); if (n && s.pop > n.from * .82 && !warned.has(n.g)) { warned.add(n.g); if (s.st[n.g] < 10) toast(GOODS[n.g].icon, `${n.from} 人時會開始需要${n.g}，先準備`); }
+  const f = COMFORT.needs.find(q => s.pop >= q.from && !E.has(s, q.k)); if (f && !warned.has(f.k)) { warned.add(f.k); toast('heart', `居民希望住宅附近有${f.k}，在「建造」的「生活」裡`); }
   if (s.pop < POP.min + 0.1) return; const r = E.rates(s); for (const q of E.activeNeeds(s)) if (q.basic) { const k = r.use[q.g] - r.make[q.g], id = 'low' + q.g; if (k > .01 && s.st[q.g] / k < 6 && s.st[q.g] > 0) { if (!warned.has(id)) { warned.add(id); toast(GOODS[q.g].icon, `${q.g}只剩不到 6 天`, true); } } else if (s.st[q.g] / Math.max(k, .01) > 15) warned.delete(id); }
 }
 function save() { if (!wiped) saveOk = store.set(KEY, s); }

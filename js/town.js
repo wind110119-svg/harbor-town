@@ -1,7 +1,7 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
-import { MAP, BUILDINGS, GOODS } from './data.js';
+import { MAP, BUILDINGS, GOODS, COMFORT } from './data.js';
 import { T, I, building, isShed, badge, svgDoc, ground, harbour, ship, tree } from './art.js';
-import { occupied, isRoad, fits, efficiency, NEEDS_BY_NAME } from './engine.js';
+import { occupied, isRoad, fits, efficiency, homeComfort, dist, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
 export const BOX = { x: -110, y: -110, w: W + 220, h: H + 440 };
@@ -100,7 +100,10 @@ export class Town {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!D.out || !seen(x, y)) continue;
       const n = b.off ? 'off' : b.stop === 'full' ? 'full' : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
     }
-    const lack = s.miss.filter(m => NEEDS_BY_NAME[m].basic); // 居民頭上顯示缺少的東西
+    if (this.layer) { // 居住品質圖層
+      for (const b of s.b) if (BUILDINGS[b.k].house) { const q = homeComfort(s, b).v, x = b.c * T + 4, y = b.r * T + 14; g.fillStyle = q >= .8 ? '#2b7d3c' : q >= .55 ? '#b87a0c' : '#c23a22'; g.beginPath(); g.roundRect ? g.roundRect(x, y, 44, 24, 9) : g.rect(x, y, 44, 24); g.fill(); g.fillStyle = '#fff'; g.font = '15px Huninn, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(q * 100) + '%', x + 22, y + 13); }
+    }
+    const lack = this.layer ? [] : s.miss.filter(m => NEEDS_BY_NAME[m].basic); // 居民頭上顯示缺少的東西
     if (lack.length) s.b.forEach((b, i) => { if (BUILDINGS[b.k].house && i % 3 === 0) put('x_' + lack[i % lack.length], b.c * T + 13, b.r * T + 6 + Math.sin(now / 300 + i) * 2); });
     s.ships.forEach((h, i) => { const p = this.shipPos(h, i, days(h)); if (!p) return; const q = sp['s' + i]; g.save(); g.globalAlpha = p[3]; g.translate(p[0], p[1] + Math.sin(now / 700 + i) * 1.2); g.rotate(p[2] * Math.PI / 180); g.drawImage(q.c, -24, -36, 48, 72); g.restore(); });
     if (s.ev.some(e => e.k === 'storm')) { // 暴風雨
@@ -114,6 +117,11 @@ export class Town {
       const G = this.ghost, D = BUILDINGS[G.k]; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.4)';
       for (let r = Math.max(0, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
       const ok = fits(s, G.k, G.c, G.r, occ), x = G.c * T, y = G.r * T; g.fillStyle = ok ? 'rgba(190,255,140,.85)' : 'rgba(226,87,76,.75)'; g.fillRect(x - 3, y - 3, D.w * T + 6, D.h * T + 6);
+      const range = D.serve || D.garden || COMFORT.noise[G.k], loud = !!COMFORT.noise[G.k];
+      if (range) { // 影響範圍
+        g.fillStyle = loud ? 'rgba(194,58,34,.16)' : 'rgba(255,255,255,.28)'; g.strokeStyle = loud ? '#c23a22' : '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x + D.w * T / 2, y + D.h * T / 2, range * T, 0, 7); g.fill(); g.stroke();
+        for (const b of s.b) if (BUILDINGS[b.k].house && dist(b, G) <= range) { g.strokeStyle = loud ? '#c23a22' : '#2b7d3c'; g.lineWidth = 4; g.strokeRect(b.c * T + 3, b.r * T + 3, 46, 46); }
+      }
       g.globalAlpha = ok ? 1 : .6; put(G.k + (D.house ? s.nid % 6 : 0), x, y); if (D.out) put('b_' + D.out[0], x + D.w * T / 2 - 13, y + D.h * T / 2 - 13); g.globalAlpha = 1;
       g.strokeStyle = ok ? '#2b7d3c' : '#c23a22'; g.lineWidth = 3; g.strokeRect(x - 2, y - 2, D.w * T + 4, D.h * T + 4);
     }

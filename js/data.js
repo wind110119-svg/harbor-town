@@ -45,6 +45,10 @@ export const BUILDINGS = {
   陶坊: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 黏土: 2 }, out: ['陶器', 2], pop: 180 },
   鐵匠鋪: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 20, 石材: 10 }, inp: { 鐵: 1, 木材: 1 }, out: ['工具', 1], pop: 180 },
   家具坊: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 15, 石材: 10 }, inp: { 木材: 2 }, out: ['家具', 1], pop: 340 },
+  水井: { tab: 'life', serve: 5, w: 1, h: 1, cost: 60, mat: { 木材: 5 }, pop: 30, text: '附近 5 格內的住宅有水可用。' },
+  花園: { tab: 'life', garden: 4, w: 2, h: 1, cost: 120, mat: { 木材: 5 }, pop: 50, text: '附近 4 格內的住宅品質增加 15%，可以抵消工坊的影響。' },
+  市場: { tab: 'life', serve: 7, w: 2, h: 2, cost: 400, mat: { 木材: 30 }, pop: 130, text: '附近 7 格內的住宅買東西方便。' },
+  教堂: { tab: 'life', serve: 8, w: 2, h: 2, cost: 900, mat: { 磚塊: 20, 石材: 20 }, pop: 320, text: '附近 8 格內的住宅有聚會的地方。' },
   燈塔: { tab: 'mark', mark: true, w: 2, h: 2, cost: 2500, mat: { 木材: 40, 石材: 40 }, pop: 150, text: '船速加快 15%，暴風雨不會拖慢船隻。' },
   大倉庫: { tab: 'mark', mark: true, w: 3, h: 2, cost: 3000, mat: { 木材: 80, 磚塊: 40 }, pop: 220, text: '每種商品可以多存 40%。' },
   醫院: { tab: 'mark', mark: true, w: 3, h: 2, cost: 5000, mat: { 磚塊: 60, 玻璃: 8 }, pop: 320, text: '流行病時間減半，工人不會減少。' },
@@ -53,7 +57,14 @@ export const BUILDINGS = {
   港灣女神像: { tab: 'mark', mark: true, w: 3, h: 4, cost: 30000, mat: { 石材: 300, 工具: 80, 玻璃: 60 }, pop: 950, text: '五座城鎮的人口成長速度加倍。' },
 };
 export const WORKERS = 8;
-export const TABS = { home: '房屋', food: '食物', raw: '原料', work: '加工', mark: '特殊' };
+
+// 居住品質：住宅附近要有的設施，以及會吵到住宅的工坊（距離以建築中心計算，單位是格）
+export const COMFORT = {
+  needs: [{ k: '水井', from: 60 }, { k: '市場', from: 150 }, { k: '教堂', from: 350 }],
+  noise: { 伐木場: 3.2, 採石場: 4, 黏土坑: 3.5, 磚窯: 3.5, 陶坊: 3, 鐵匠鋪: 3.5 },
+  base: 0.4, each: 0.15, most: 0.3, garden: 0.15, // each：每座工坊扣多少，most：最多扣多少
+};
+export const TABS = { home: '房屋', life: '生活', food: '食物', raw: '原料', work: '加工', mark: '特殊' };
 
 export const PORTS = [
   null,
@@ -105,6 +116,7 @@ export const CHAPTERS = [
     { id: 'm8', t: '港口升到 3 級', d: '需要磚塊、石材和工具。', ok: s => s.lv >= 3, gold: 300 },
     { id: 's3', t: '擁有三艘船', d: '港口 3 級可以有三艘船。', ok: s => s.ships.length >= 3, gold: 200 },
     { id: 'm9', t: '升級第一棟磚屋', d: '玻璃要從金沙港買。磚屋可以住 40 人。', ok: s => s.b.some(b => b.k === '磚屋'), gold: 300 },
+    { id: 'q8', t: '居住品質達到 80%', d: '住宅附近要有水井和市場，吵鬧的工坊要離遠一點。', ok: s => s.pop >= 150 && s.comfort >= 0.8, gold: 300 },
     { id: 'o5', t: '累計完成 5 張訂單', d: '每完成一張，那座城鎮的人口也會增加。', ok: s => s.stat.orders >= 5, gold: 300 },
     { id: 'm10', t: '讓一座週邊城鎮成長 50%', d: '持續賣給它需要的商品，它就會長大，也會賣更多東西給你。', ok: s => Object.keys(CITIES).some(c => s.city[c].pop >= CITIES[c].pop * 1.5), gold: 400 },
   ] },
@@ -158,6 +170,7 @@ export const ACHIEVEMENTS = [
   { id: 'friend', t: '城鎮之友', d: '讓一座週邊城鎮成長到最大', ok: s => Object.keys(CITIES).some(c => s.city[c].pop >= CITIES[c].max - 0.5) },
   { id: 'fast', t: '飛快的城市', d: '在第 280 天以前達到 1000 人', ok: s => s.pop >= 999.5 && s.day <= 280 },
   { id: 'big', t: '千人之城', d: '人口達到 1000 人', ok: s => s.pop >= 999.5 },
+  { id: 'cozy', t: '宜居城市', d: '800 人以上，居住品質 95%', ok: s => s.pop >= 800 && s.comfort >= 0.95 },
   { id: 'mark1', t: '第一座地標', d: '蓋一座特殊建築', ok: s => MARKS.some(k => has(s, k)) },
   { id: 'mark6', t: '地標收藏家', d: '六座特殊建築都蓋好', ok: s => MARKS.every(k => has(s, k)) },
 ];

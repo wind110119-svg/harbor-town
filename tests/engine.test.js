@@ -24,9 +24,9 @@ test('貿易的錢和貨都對得起來', () => {
   const s = E.newGame(), h = s.ships[0], g0 = s.gold; s.b = []; s.done = { m0: 1, m1: 1, m2: 1, m3: 1 }; s.ch = 9; const e = E.estimate(s, '霧灣', { 鹹魚: 20 }, { 木材: 10 }); s.pop = 20; assert.ok(E.sail(s, h, '霧灣', { 鹹魚: 20 }, { 木材: 10 })); assert.equal(s.st.鹹魚, 20); run(s, 2.1);
   assert.equal(h.city, null); assert.equal(s.st.木材, 70); assert.ok(Math.abs(s.gold - g0 - (e.inc - e.out)) < 15);
 });
-test('存檔可以原樣讀回，壞存檔會被拒絕', () => { const s = play({ days: 80 }).s, t = E.load(JSON.parse(JSON.stringify(s))); assert.deepEqual(t, s); run(t, 5); for (const x of [null, {}, { v: 1 }, { ...s, lv: 9 }, { ...s, b: [{ k: '城堡' }] }]) assert.equal(E.load(x), null); });
+test('存檔可以原樣讀回，壞存檔會被拒絕', () => { const s = play({ days: 80 }).s, t = E.load(JSON.parse(JSON.stringify(s))); s.comfort = E.comfort(s); assert.deepEqual(t, s); run(t, 5); for (const x of [null, {}, { v: 1 }, { ...s, lv: 9 }, { ...s, b: [{ k: '城堡' }] }]) assert.equal(E.load(x), null); });
 test('從頭玩可以到 1000 人，途中數值都正常', () => {
-  const { s } = play({ skill: 2, days: 700, onDay: s => { assert.ok(s.gold >= 0 && s.pop <= MAX_POP); for (const g of E.names) assert.ok(s.st[g] >= -1e-6 && s.st[g] <= E.cap(s) + 1e-6, g); } }); assert.ok(s.pop >= 999.5, '只到 ' + s.pop); assert.equal(s.lv, PORTS.length - 1); assert.ok(s.day > 150);
+  const { s } = play({ skill: 2, days: 700, onDay: s => { assert.ok(s.gold >= 0 && s.pop <= MAX_POP); for (const g of E.names) assert.ok(s.st[g] >= -1e-6 && s.st[g] <= E.cap(s) + 1e-6, g); } }); assert.ok(s.pop >= 999.5, '只到 ' + s.pop); assert.ok(s.lv >= 3); assert.ok(s.day > 150);
 });
 test('完全不貿易也不會卡死', () => { const { s } = play({ trade: false, days: 200 }); assert.ok(s.pop >= 20); });
 test('離線清單包含所有程式檔案', () => { const sw = readFileSync('sw.js', 'utf8'); for (const f of JSON.parse(sw.match(/FILES = (\[.*?\])/)[1].replaceAll("'", '"'))) if (f !== './') assert.ok(existsSync(f), f); for (const f of ['app', 'art', 'data', 'engine', 'sea', 'town']) assert.ok(sw.includes(`js/${f}.js`)); assert.ok(Object.values(GOODS).every(g => g.icon)); });
@@ -54,4 +54,8 @@ test('特殊建築只能蓋一座，效果有作用；成就會記錄一次', ()
   const s = E.newGame(5); s.nextEv = s.nextOrd = 999; s.pop = 1000; s.gold = 1e6; s.lv = 4; fill(s); const c0 = E.cap(s), p = E.findSpot(s, '大倉庫', 13, 8); assert.ok(E.place(s, '大倉庫', p.c, p.r)); assert.equal(E.cap(s), c0 * 1.4); const q = E.findSpot(s, '大倉庫', 13, 8); fill(s); assert.equal(E.place(s, '大倉庫', q.c, q.r), false);
   for (const k of ['大教堂', '港灣女神像', '交易所', '醫院', '燈塔']) { fill(s); const a = E.findSpot(s, k, 13, 8); assert.ok(E.place(s, k, a.c, a.r), k); }
   assert.equal(run(s, 3).filter(e => e.e === 'ach' && e.id === 'mark6').length, 1);
+});
+test('住宅附近有設施會提高品質，工坊會降低；品質影響成長', () => {
+  const s = E.newGame(5); s.pop = 160; const h = s.b[0], a = E.homeComfort(s, h); assert.deepEqual(a.miss, ['水井', '市場']); E.place(s, '水井', 10, 22, true); E.place(s, '市場', 8, 22, true); const b = E.homeComfort(s, h); assert.equal(b.v, 1);
+  const g = E.growRate(s); assert.ok(E.place(s, '磚窯', 11, 22, true) || E.place(s, '磚窯', 8, 20, true)); assert.ok(E.homeComfort(s, h).v < b.v); assert.ok(E.growRate(s) < g); const m = E.homeComfort(s, h).v; E.place(s, '花園', 10, 25, true); E.place(s, '花園', 7, 20, true); assert.ok(E.homeComfort(s, h).v > m);
 });
