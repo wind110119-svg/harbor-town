@@ -29,7 +29,7 @@ export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, op
     const demand = g => { let d = 0; for (const n of NEEDS) if (n.g === g && T >= n.from * .95) d += n.use * T / 100; for (const k in BUILDINGS) d += (BUILDINGS[k].inp?.[g] || 0) * E.count(s, k) * .9; return d; };
     for (const k in BUILDINGS) if (BUILDINGS[k].mark && !E.has(s, k) && E.unlocked(s, k) && s.gold > BUILDINGS[k].cost * 1.3) { const p = E.findSpot(s, k, 13, 8); if (p) E.place(s, k, p.c, p.r); }
     for (const n of [...COMFORT.needs, { k: '消防站', from: 120 }, { k: '診所', from: 150 }]) if (s.pop >= n.from * .95 && E.unlocked(s, n.k)) { const far = s.b.filter(b => BUILDINGS[b.k].house && !s.b.some(q => q.k === n.k && E.dist(q, b) <= BUILDINGS[n.k].serve)).length; if (far >= 2) { const p = E.findSpot(s, n.k, 13, 20); if (p) E.place(s, n.k, p.c, p.r); } }
-    const hs = haulStats(s); if (hs.need > hs.max * .9 && s.gold > 350) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); } else if (s.gift) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); }
+    const hs = haulStats(s); if ((hs.need > hs.max * .9 || E.used(s) > E.cap(s) * .85) && s.gold > 350) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); } else if (s.gift) { const p = E.findSpot(s, '小倉庫', 13, 14); if (p) E.place(s, '小倉庫', p.c, p.r); }
     if (hs.need > hs.max * .75) for (const d of depots(s)) if (buyCart(s, d.id)) break;
     let todo = null;
     for (const k in BUILDINGS) {

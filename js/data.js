@@ -57,9 +57,9 @@ export const BUILDINGS = {
   路燈: { tab: 'deco', deco: 0.05, range: 3.5, w: 1, h: 1, cost: 90, mat: { 工具: 1 }, pop: 150 },
   噴水池: { tab: 'deco', deco: 0.1, range: 5, w: 2, h: 2, cost: 500, mat: { 石材: 20, 磚塊: 10 }, pop: 200 },
   雕像: { tab: 'deco', deco: 0.08, range: 4.5, w: 1, h: 1, cost: 400, mat: { 石材: 25 }, pop: 280 },
-  小倉庫: { tab: 'work', depot: 4, w: 2, h: 2, cost: 250, mat: { 木材: 40 }, pop: 60, text: '附近的工坊可以就近存貨和拿原料，最多 4 名搬運工。庫存和港口倉庫共用。' },
+  小倉庫: { tab: 'work', depot: 4, room: 300, w: 2, h: 2, cost: 250, mat: { 木材: 40 }, pop: 60, text: '總容量多 300 件，最多 4 名搬運工，附近的工坊不用走遠路。所有倉庫的存貨共用。' },
   燈塔: { tab: 'mark', mark: true, w: 2, h: 2, cost: 2500, mat: { 木材: 40, 石材: 40 }, pop: 150, text: '船速加快 15%，暴風雨不會拖慢船隻。' },
-  大倉庫: { tab: 'mark', mark: true, depot: 6, w: 3, h: 2, cost: 3000, mat: { 木材: 80, 磚塊: 40 }, pop: 220, text: '每種商品可以多存 40%，也能派 6 名搬運工。' },
+  大倉庫: { tab: 'mark', mark: true, depot: 6, room: 800, w: 3, h: 2, cost: 3000, mat: { 木材: 80, 磚塊: 40 }, pop: 220, text: '總容量多 800 件，也能派 6 名搬運工。' },
   醫院: { tab: 'mark', mark: true, w: 3, h: 2, cost: 5000, mat: { 磚塊: 60, 玻璃: 8 }, pop: 320, text: '全城的病人好得快一倍，生病也不影響工作。' },
   交易所: { tab: 'mark', mark: true, w: 3, h: 2, cost: 8000, mat: { 磚塊: 60, 石材: 60, 玻璃: 10 }, pop: 420, text: '賣貨收入增加 8%，同時可以有 4 張訂單。' },
   大教堂: { tab: 'mark', mark: true, w: 4, h: 4, cost: 15000, mat: { 磚塊: 150, 石材: 150, 玻璃: 40 }, pop: 600, text: '人口成長加快 40%，稅收增加 25%。' },
@@ -68,6 +68,7 @@ export const BUILDINGS = {
 export const WORKERS = 8;
 // 搬運。carry、cart：一次搬幾件；speed：每天走幾格；paved：石板路快幾倍；days：門口放幾天份；port：港口倉庫各等級最多幾名搬運工；free：不用付薪資的人數
 // slack：編制比剛好夠用多幾成；least：值得跑一趟的最低分數
+export const LIMIT = 0.2; // 每種商品預設最多占總容量的比例
 export const HAUL = { carry: 5, cart: 10, speed: 42, paved: 1.25, days: 3, port: [0, 4, 7, 10, 14], free: 3, slack: 1.4, least: 0.12, cartPop: 200, cartCost: { gold: 500, mat: { 木材: 30, 工具: 6 } } };
 
 // 居住品質：住宅附近要有的設施，以及會吵到住宅的工坊（距離以建築中心計算，單位是格）
@@ -84,10 +85,10 @@ export const TABS = { home: '房屋', life: '生活', deco: '美化', food: '食
 
 export const PORTS = [
   null,
-  { cap: 200, cargo: 40, ships: 1 },
-  { cap: 400, cargo: 40, ships: 2, cost: 400, mat: { 木材: 30 }, pop: 60, note: '開放翠谷和鐵岬，可買第二艘船' },
-  { cap: 700, cargo: 60, ships: 3, cost: 2000, mat: { 磚塊: 30, 石材: 30, 工具: 10 }, pop: 200, note: '開放雪松堡和金沙港，每艘船載 60 件' },
-  { cap: 1200, cargo: 90, ships: 5, cost: 6000, mat: { 磚塊: 80, 石材: 80, 工具: 40 }, pop: 500, note: '每艘船載 90 件，最多五艘船' },
+  { cap: 400, cargo: 40, ships: 1 },
+  { cap: 700, cargo: 40, ships: 2, cost: 400, mat: { 木材: 30 }, pop: 60, note: '開放翠谷和鐵岬，可買第二艘船' },
+  { cap: 1100, cargo: 60, ships: 3, cost: 2000, mat: { 磚塊: 30, 石材: 30, 工具: 10 }, pop: 200, note: '開放雪松堡和金沙港，每艘船載 60 件' },
+  { cap: 1600, cargo: 90, ships: 5, cost: 6000, mat: { 磚塊: 80, 石材: 80, 工具: 40 }, pop: 500, note: '每艘船載 90 件，最多五艘船' },
 ];
 // speed、cargo：和商船比的倍率；risk：遇到海盜的機率倍率
 export const SHIPS = {
@@ -221,7 +222,7 @@ export const ACHIEVEMENTS = [
   { id: 'brick', t: '紅磚之城', d: '500 人以上，而且沒有木屋', ok: s => s.pop >= 500 && !has(s, '木屋') },
   { id: 'needs', t: '豐衣足食', d: '800 人以上，十種需求全部供應', ok: s => s.pop >= 800 && !s.miss.length },
   { id: 'never', t: '從不挨餓', d: '到 500 人都沒有缺過食物和衣服', ok: s => s.pop >= 500 && s.stat.outs === 0 },
-  { id: 'full', t: '倉滿為患', d: '10 種商品同時達到倉庫上限', ok: (s, cap) => Object.keys(GOODS).filter(g => s.st[g] >= cap - 1).length >= 10 },
+  { id: 'full', t: '倉滿為患', d: '總容量至少 2,000 件，而且用掉 95% 以上', ok: (s, cap) => cap >= 2000 && Object.values(s.st).reduce((a, b) => a + b, 0) >= cap * 0.95 },
   { id: 'streak', t: '言出必行', d: '連續 8 張訂單都準時交齊', ok: s => s.stat.streak >= 8 },
   { id: 'order', t: '最佳供應商', d: '完成 40 張訂單', ok: s => s.stat.orders >= 40 },
   { id: 'event', t: '見過世面', d: '經歷 20 次事件', ok: s => s.stat.events >= 20 },

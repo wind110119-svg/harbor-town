@@ -8,7 +8,7 @@ const LAST = '林陳黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴周', FIR
 const any = a => a[Math.floor(Math.random() * a.length)];
 /** 路線換成畫面座標 */
 export const route = (a, b) => walk(a, b).map(q => [q[0] * T, q[1] * T]);
-const working = (s, b) => !b.off && !b.ruin && !(b.fire > 0) && !resting(s, b) && !(b.stop && b.stop !== 'full');
+const working = (s, b) => !b.off && !b.ruin && !(b.fire > 0) && !resting(s, b) && !(b.stop && b.stop !== 'full' && b.stop !== 'room');
 
 export class Folk {
   constructor() { this.list = []; }
@@ -70,9 +70,10 @@ export function says(s, p) {
   for (const g of needs) a.push([NEEDS_BY_NAME[g].basic ? `家裡已經沒有${g}了，再這樣下去只好搬走。` : `好久沒有${g}了，真想要一些。`, 'good', g]);
   for (const k of q.miss) a.push([{ 水井: '附近沒有水井，提水要走很遠。', 市場: '附近沒有市場，買東西很不方便。', 教堂: '附近沒有教堂，大家沒有地方聚會。' }[k], 'goto', k]);
   if (q.noise.length) a.push([`住的地方離${q.noise[0]}太近了，整天都很吵。${q.garden ? '' : '附近有花園會好一點。'}`, q.garden ? null : 'goto', '花園']);
-  if (job && job.stop && !['winter', 'off', 'full', 'ruin', 'fire', 'haul', 'input'].includes(job.stop)) a.push([`${job.k}缺${job.stop}，今天沒有事做。`, 'good', job.stop]);
+  if (job && job.stop && !['winter', 'off', 'full', 'ruin', 'fire', 'haul', 'input', 'room'].includes(job.stop)) a.push([`${job.k}缺${job.stop}，今天沒有事做。`, 'good', job.stop]);
   if (job?.stop === 'winter') a.push([`${job.k}在休耕，春天才會再忙起來。`]);
-  if (job?.stop === 'full') a.push([`倉庫的${BUILDINGS[job.k].out[0]}滿了，${job.k}只好停工。`, 'good', BUILDINGS[job.k].out[0]]);
+  if (job?.stop === 'room') a.push([`倉庫塞滿了，${job.k}只好停工。`, 'goto', '小倉庫']);
+  if (job?.stop === 'full') a.push([`${BUILDINGS[job.k].out[0]}夠多了，${job.k}先停工。`, 'good', BUILDINGS[job.k].out[0]]);
   if (job?.stop === 'haul') a.push([`${job.k}門口堆滿了，一直沒人來搬。`, 'goto', '小倉庫']);
   if (job?.stop === 'input') a.push([`倉庫有貨，可是還沒送到${job.k}。`, 'goto', '小倉庫']);
   const next = NEEDS.find(n => n.from > s.pop); if (next && s.pop > next.from * 0.75 && s.st[next.g] < 10) a.push([`聽說別的城鎮有${next.g}，這裡以後也會有嗎？`, 'good', next.g]);

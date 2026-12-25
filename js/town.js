@@ -140,7 +140,7 @@ export class Town {
     }
     for (const b of s.b) {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!D.out || b.ruin || b.fire > 0 || !seen(x, y)) continue;
-      const n = b.off ? 'off' : b.stop === 'winter' ? 'winter' : b.stop === 'full' ? 'full' : b.stop === 'haul' || b.stop === 'input' ? b.stop : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
+      const n = b.off ? 'off' : b.stop === 'winter' ? 'winter' : b.stop === 'full' || b.stop === 'room' ? 'full' : b.stop === 'haul' || b.stop === 'input' ? b.stop : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
     }
     for (const b of s.b) { // 失火、燒毀和生病
       if (!b.ruin && !(b.fire > 0) && !(b.sick > 0)) continue; const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T, w = D.w * T, h = D.h * T; if (!seen(x, y)) continue;

@@ -1,6 +1,6 @@
 // 搬運：產品從工坊門口搬進倉庫，原料從倉庫搬到工坊門口。單位是格和遊戲天，不碰畫面。
 import { MAP, BUILDINGS, HAUL, WORKERS } from './data.js';
-import { cap, efficiency, makeRate, idle, canPay, pay, ROADS } from './engine.js';
+import { limit, space, efficiency, makeRate, idle, canPay, pay, ROADS } from './engine.js';
 
 // ---------- 路線 ----------
 const COLS = MAP.roadCols.map(c => c + 0.5), ROWS = MAP.roadRows.map(r => r + 0.5), LOW = ROWS.at(-1);
@@ -65,7 +65,8 @@ export function plan(s) {
 }
 function staffing(s) {
   const n = plan(s), have = {};
-  s.men = s.men.filter(m => { if (n[m.d] === undefined) { drop(s, m); return false; } if (m.b || (have[m.d] || 0) < n[m.d]) { have[m.d] = (have[m.d] || 0) + 1; return true; } return false; });
+  for (const m of s.men) if (m.b) { if (n[m.d] !== undefined && (have[m.d] || 0) >= n[m.d]) m.quit = 1; else { delete m.quit; have[m.d] = (have[m.d] || 0) + 1; } } // 人數調低時，手上的工作做完再離開
+  s.men = s.men.filter(m => { if (n[m.d] === undefined) { drop(s, m, true); return false; } if (m.b) return true; if (!m.quit && (have[m.d] || 0) < n[m.d]) { have[m.d] = (have[m.d] || 0) + 1; return true; } return false; });
   for (const id in n) for (let i = have[id] || 0; i < n[id]; i++) s.men.push({ d: +id, b: 0, wait: 0 });
 }
 /** 要付薪資的搬運工；港口原本的幾名不算 */
@@ -76,15 +77,18 @@ export function haulStats(s) {
 }
 
 // ---------- 搬運 ----------
-const drop = (s, m) => { if (m.n > 0) s.st[m.g] = Math.min(cap(s), s.st[m.g] + m.n); m.n = 0; };
+/** 把手上的貨放進倉庫，放不下的留在手上；force：倉庫拆掉時全部放下，不丟貨 */
+const drop = (s, m, force) => { const n = force ? m.n : Math.min(m.n, Math.floor(space(s))); if (n > 0) { s.st[m.g] += n; m.n -= n; } };
+/** 還能再收多少貨：扣掉已經在搬回來路上的 */
+export const room = s => Math.max(0, Math.floor(space(s) - s.men.reduce((n, m) => n + (m.b && m.back ? m.n : 0), 0)));
 /** 新建築或舊存檔：門口先放好原料 */
 export function stock(b, days = HAUL.days) { const d = BUILDINGS[b.k]; if (d.out) { b.box = 0; b.inb = Object.fromEntries(Object.entries(d.inp || {}).map(([g, n]) => [g, n * days])); } }
 export function setup(s) { s.men = []; s.crew = {}; for (const b of s.b) stock(b); staffing(s); }
-function choose(s, m, on, C) {
+function choose(s, m, on, left0) {
   const d = m.d ? s.b.find(b => b.id === m.d) : PORT, K = carry(s, d), W = ways(s); let best = null, bv = HAUL.least;
   for (const b of s.b) {
     const D = BUILDINGS[b.k]; if (!D.out || b.ruin || b.fire > 0) continue; const a = W.get(b.id), len = a.find(q => q.d === m.d).len, home = a[0].d === m.d || len < a[0].len + 3 ? 1 : 0.45, p = on.get(b.id) || { out: 0, inp: {} };
-    const g = D.out[0], left = Math.floor(Math.min((b.box || 0) - p.out, C - s.st[g] - (on.get(g) || 0))), full = Math.min(1, left / K); let v = left > 0 ? left / boxCap(b) * (0.4 + 0.6 * full) : 0, load = null;
+    const g = D.out[0], L = limit(s, g), left = Math.floor(Math.min((b.box || 0) - p.out, L - s.st[g] - (on.get(g) || 0), left0)), full = Math.min(1, left / K); let v = left > 0 ? left / boxCap(b) * (0.4 + 0.6 * full) * (left0 < 60 ? 1.2 - Math.min(1, s.st[g] / L) : 1) : 0, load = null; // 快滿時先搬存量少的
     if (!b.off && !idle(s, b)) for (const i in D.inp) { // 缺得多的原料優先
       const want = Math.max(K, D.inp[i] * HAUL.days) - (b.inb?.[i] || 0) - (p.inp[i] || 0), n = Math.floor(Math.min(K, want, s.st[i])); if (n <= 0) continue;
       const q = Math.min(1, want / (D.inp[i] * HAUL.days)) * (0.4 + 0.6 * n / Math.min(K, D.inp[i] * HAUL.days)) + 0.3 * v; if (!load || q > v) { v = Math.max(v, q); load = { g: i, n }; }
@@ -95,24 +99,25 @@ function choose(s, m, on, C) {
 }
 export function haul(s, dt) {
   if (s.day >= (s.nextCrew || 0)) { s.nextCrew = s.day + 0.5; staffing(s); }
-  const C = cap(s); let on = null;
+  let on = null;
   const note = m => { if (!m.b) return; if (m.back) { on.set(m.g, (on.get(m.g) || 0) + m.n); return; } const p = on.get(m.b) || { out: 0, inp: {} }; p.out += m.pick; if (m.n) p.inp[m.g] = (p.inp[m.g] || 0) + m.n; on.set(m.b, p); };
   for (const m of s.men) {
     let go = dt;
+    if (m.quit && !m.b) continue;
     if (!m.b) {
       m.wait -= dt; if (m.wait > 0) continue; if (!on) { on = new Map(); for (const q of s.men) note(q); }
-      const j = choose(s, m, on, C); if (!j) { m.wait = 0.1; continue; }
+      const j = choose(s, m, on, room(s) - s.men.reduce((n, q) => n + (q.b && !q.back ? q.pick : 0), 0)); if (!j) { m.wait = 0.1; continue; }
       Object.assign(m, { b: j.b, L: j.len, x: 0, back: false, g: j.g || '', n: j.n || 0, pick: j.pick, wait: 0 }); if (m.n) s.st[m.g] -= m.n; note(m);
     }
     m.x += go * HAUL.speed; if (m.x < m.L) continue;
     if (!m.back) {
       const b = s.b.find(q => q.id === m.b); m.back = true; m.x -= m.L; if (!b) continue; const K = carry(s, m.d ? s.b.find(q => q.id === m.d) || PORT : PORT), g = BUILDINGS[b.k].out[0];
-      if (m.n) { if (b.ruin) continue; (b.inb ??= {})[m.g] = (b.inb[m.g] || 0) + m.n; } m.g = g; m.n = b.ruin ? 0 : Math.floor(Math.max(0, Math.min(K, b.box || 0, C - s.st[g]))); b.box = (b.box || 0) - m.n;
-    } else { drop(s, m); m.b = 0; m.wait = 0.02; }
+      if (m.n) { if (b.ruin) continue; (b.inb ??= {})[m.g] = (b.inb[m.g] || 0) + m.n; } m.g = g; m.n = b.ruin ? 0 : Math.floor(Math.max(0, Math.min(K, b.box || 0, limit(s, g) - s.st[g], room(s)))); b.box = (b.box || 0) - m.n;
+    } else { drop(s, m); if (m.n > 0) { m.x = m.L; continue; } m.b = 0; m.wait = 0.02; }
   }
 }
 /** 拆除時，門口的貨物搬回倉庫 */
-export function clear(s, b) { const C = cap(s), d = BUILDINGS[b.k]; if (!d.out) return; s.st[d.out[0]] = Math.min(C, s.st[d.out[0]] + Math.floor(b.box || 0)); for (const g in b.inb) s.st[g] = Math.min(C, s.st[g] + Math.floor(b.inb[g])); }
+export function clear(s, b) { const d = BUILDINGS[b.k]; if (!d.out) return; s.st[d.out[0]] += Math.floor(b.box || 0); for (const g in b.inb) s.st[g] += Math.floor(b.inb[g]); }
 /** 倉庫升級手推車。id 是 0 時代表港口倉庫 */
 export function buyCart(s, id) { const d = depots(s).find(q => q.id === id), c = HAUL.cartCost; if (!d || hasCart(s, d) || s.pop < HAUL.cartPop - 0.5 || !canPay(s, c.gold, c.mat)) return false; pay(s, c.gold, c.mat); if (d.port) s.cart = 1; else d.cart = 1; return true; }
 /** 手動設定人數；n 是 null 時恢復自動 */

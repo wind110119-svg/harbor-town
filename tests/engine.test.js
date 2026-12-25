@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import * as E from '../js/engine.js'; import { play } from './bot.js';
 import { GOODS, BUILDINGS, CITIES, MAX_POP, NEEDS, PORTS, LANDS, STARTS, SCENES } from '../js/data.js';
 const run = (s, days) => { const ev = []; for (let i = 0; i < days / .02; i++) ev.push(...E.step(s, .02)); return ev; };
-const fill = s => { for (const g of E.names) s.st[g] = E.cap(s); };
+const fill = s => { for (const g of E.names) s.st[g] = GOODS[g].cat === 'mat' ? 80 : 35; }; // 3 級港口放得下
 test('剛好 20 種商品，每種都有來源和用途', () => {
   assert.equal(E.names.length, 20);
   for (const g of E.names) { assert.ok(E.makerOf(g) || E.sellerOf(g), g + ' 沒有來源'); assert.ok(NEEDS.some(n => n.g === g) || Object.values(BUILDINGS).some(b => b.inp?.[g] || b.mat?.[g]) || PORTS.some(p => p?.mat?.[g]), g + ' 沒有用途'); }
@@ -51,8 +51,8 @@ test('事件會影響產量、船速和價格，結束後恢復', () => {
   s.ev.push({ k: 'plague', until: 99 }); for (const b of s.b) if (b.k === '木屋') b.sick = 7; s.gold = 1000; const q = s.pop, w = E.workers(s); run(s, 1); assert.equal(s.pop, q); assert.ok(w < q * .4); assert.ok(E.callDoctor(s)); run(s, 1); assert.ok(s.pop > q);
 });
 test('特殊建築只能蓋一座，效果有作用；成就會記錄一次', () => {
-  const s = E.newGame(5); s.nextEv = s.nextOrd = 999; s.pop = 1000; s.gold = 1e6; s.lv = 4; fill(s); const c0 = E.cap(s), p = E.findSpot(s, '大倉庫', 13, 8); assert.ok(E.place(s, '大倉庫', p.c, p.r)); assert.equal(E.cap(s), c0 * 1.4); const q = E.findSpot(s, '大倉庫', 13, 8); fill(s); assert.equal(E.place(s, '大倉庫', q.c, q.r), false);
-  for (const k of ['大教堂', '港灣女神像', '交易所', '醫院', '燈塔']) { fill(s); const a = E.findSpot(s, k, 13, 8); assert.ok(E.place(s, k, a.c, a.r), k); }
+  const s = E.newGame(5); s.nextEv = s.nextOrd = 999; s.pop = 1000; s.gold = 1e6; s.lv = 4; fill(s); const c0 = E.cap(s), p = E.findSpot(s, '大倉庫', 13, 8); assert.ok(E.place(s, '大倉庫', p.c, p.r)); assert.equal(E.cap(s), c0 + 800); const q = E.findSpot(s, '大倉庫', 13, 8); fill(s); assert.equal(E.place(s, '大倉庫', q.c, q.r), false);
+  for (const k of ['大教堂', '港灣女神像', '交易所', '醫院', '燈塔']) { fill(s); Object.assign(s.st, { 石材: 300, 磚塊: 150 }); const a = E.findSpot(s, k, 13, 8); assert.ok(E.place(s, k, a.c, a.r), k); }
   assert.equal(run(s, 3).filter(e => e.e === 'ach' && e.id === 'mark6').length, 1);
 });
 test('住宅附近有設施會提高品質，工坊會降低；品質影響成長', () => {
@@ -100,7 +100,7 @@ test('疾病會傳開，診所讓病人好得快；水井保護乾旱的農田',
 });
 test('裝飾和石板路讓品質超過 100%，同種只算一次', () => {
   const s = E.newGame(5), h = s.b[0]; assert.equal(E.ROADS.length, 36); const a = E.homeComfort(s, h).v; E.place(s, '花圃', 9, 20, true); const b = E.homeComfort(s, h).v; assert.ok(Math.abs(b - a - .04) < 1e-9); E.place(s, '花圃', 9, 21, true); assert.equal(E.homeComfort(s, h).v, b);
-  assert.equal(E.pave(s, ['h30']), false); s.pop = 200; s.gold = 9999; s.lv = 3; fill(s); assert.ok(E.pave(s, E.ROADS.map(q => q.id))); assert.equal(s.gold, 9999 - 36 * 60); assert.ok(E.homeComfort(s, h).deco.list.includes('石板路')); for (const [k, c, r] of [['噴水池', 8, 22], ['涼亭', 10, 22], ['雕像', 9, 25], ['路燈', 12, 20], ['行道樹', 12, 21]]) assert.ok(E.place(s, k, c, r, true), k); assert.ok(Math.abs(E.beauty(s, h).v - .25) < 1e-9);
+  assert.equal(E.pave(s, ['h30']), false); s.pop = 200; s.gold = 9999; s.lv = 3; fill(s); s.st.石材 = 1000; assert.ok(E.pave(s, E.ROADS.map(q => q.id))); assert.equal(s.gold, 9999 - 36 * 60); assert.ok(E.homeComfort(s, h).deco.list.includes('石板路')); for (const [k, c, r] of [['噴水池', 8, 22], ['涼亭', 10, 22], ['雕像', 9, 25], ['路燈', 12, 20], ['行道樹', 12, 21]]) assert.ok(E.place(s, k, c, r, true), k); assert.ok(Math.abs(E.beauty(s, h).v - .25) < 1e-9);
   assert.deepEqual(E.load(JSON.parse(JSON.stringify(s))).road, s.road);
 });
 test('每個劇本都放得下起始建築，不能放著不管就過關，存檔可讀回，結束後能改成自由模式', () => {
@@ -122,4 +122,14 @@ test('小倉庫縮短距離；手推車一次搬更多；舊存檔得到補助',
   const need = L.haulStats(s).need; const p = E.findSpot(s, '小倉庫', far.c, far.r); assert.ok(E.place(s, '小倉庫', p.c, p.r)); assert.ok(L.nearest(s, far).len <= d); for (const q of L.depots(s)) L.buyCart(s, q.id); assert.ok(L.haulStats(s).need < need);
   const o = JSON.parse(JSON.stringify(s)); for (const k of ['men', 'crew', 'gift', 'cart', 'nextCrew']) delete o[k]; o.b = o.b.filter(b => b.k !== '小倉庫'); for (const b of o.b) { delete b.box; delete b.inb; delete b.run; } const t = E.load(o); assert.equal(t.gift, 2); assert.ok(t.men.length >= 3); const g = t.gold, q = E.findSpot(t, '小倉庫', 13, 14); assert.ok(E.place(t, '小倉庫', q.c, q.r)); assert.equal(t.gold, g); assert.equal(t.gift, 1);
   const pop = t.pop; run(t, 6); assert.ok(t.pop >= pop - 1); assert.ok(!t.b.some(b => b.stop === 'input'), '補助後不應該馬上缺原料');
+});
+test('倉庫總容量：存貨不會超過，船等空位再卸貨，貨不會不見；單項上限可以調低', async () => {
+  const L = await import('../js/haul.js'), quiet = seed => { const s = E.newGame(seed); s.nextEv = s.nextOrd = 9999; s.ch = 9; return s; }, s = quiet(5); s.lv = 2; s.gold = 1000; const h = s.ships[0], c = E.cap(s); assert.equal(c, 700);
+  assert.ok(E.sail(s, h, '翠谷', {}, { 小麥: 20 })); let ev = run(s, 1); for (const g of E.names) s.st[g] = 0; s.st.木材 = c; ev = run(s, 8); assert.equal(ev.filter(e => e.e === 'dock').length, 1); assert.ok(h.city && h.held && E.sum(h.back) === 20 && E.used(s) <= c + 1e-6); assert.ok(L.room(s) < 1);
+  const o = E.load(JSON.parse(JSON.stringify(s))); assert.deepEqual(o.ships[0].back, h.back); s.st.木材 = c - 8; ev = run(s, .1); assert.equal(E.sum(h.back) + s.st.小麥, 20); assert.ok(h.city); s.st.木材 = 100; ev = run(s, .1); assert.equal(ev.filter(e => e.e === 'home').length, 1); assert.equal(s.st.小麥, 20); assert.equal(h.city, null); assert.equal(h.last.back.小麥, 20);
+  const t = quiet(5); t.pop = 40; run(t, 2); t.st.鹹魚 = 60; E.setLimit(t, '鹹魚', 20); assert.equal(E.limit(t, '鹹魚'), 20); const f = t.st.鹹魚; run(t, 5); assert.ok(t.st.鹹魚 < f && t.st.鹹魚 > 20, '調低上限不會丟貨'); run(t, 4); assert.equal(t.b.find(b => b.k === '漁寮').stop, 'full'); E.setLimit(t, '鹹魚', null); assert.equal(E.limit(t, '鹹魚'), 80);
+  const u = quiet(5); u.gold = 9999; u.pop = 100; u.st.木材 = 60; const p = E.findSpot(u, '小倉庫', 13, 14); assert.ok(E.place(u, '小倉庫', p.c, p.r)); assert.equal(E.cap(u), 700); u.st.石材 = 690; const all = E.used(u); E.demolish(u, u.b.at(-1).id); assert.ok(E.cap(u) === 400 && E.used(u) >= all, '拆倉庫不丟貨');
+});
+test('沒有總容量的舊存檔：存貨全部保留，並補送足夠的小倉庫', () => {
+  const s = play({ days: 200, seed: 1 }).s, o = JSON.parse(JSON.stringify(s)); delete o.lim; for (const g of E.names) o.st[g] = 150; const n = E.cap(s), t = E.load(o); assert.equal(E.used(t), 3000); assert.ok(n + t.gift * 300 >= 3000); assert.equal(t.news, 1); assert.equal(E.load(JSON.parse(JSON.stringify(t))).gift, t.gift);
 });
