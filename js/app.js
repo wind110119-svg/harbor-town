@@ -49,6 +49,7 @@ function hud() {
   const list = E.activeNeeds(s).map(n => ({ g: n.g, q: k[n.g] < -.01 ? s.st[n.g] / -k[n.g] : 999 + s.st[n.g] }));
   if (next) list.push({ g: next.g, q: s.st[next.g] < 10 ? 25 : 900, next: next.from }); list.push({ g: '木材', q: 500 }, { g: '工具', q: 5000 }, { g: '蔬菜', q: 6000, next: 40 }, { g: '麵包', q: 6001, next: 80 }, { g: '石材', q: 7000 });
   const top = []; for (const x of list.sort((a, b) => a.q - b.q)) if (top.length < 4 && !top.some(t => t.g === x.g)) top.push(x);
+  town.hud = $('hud').getBoundingClientRect().bottom || town.hud;
   html($('hud'), `<div class="row"><button class="pill" data-a="season">${ic(E.season(s).icon, 19)}<span>${E.season(s).name}　第 ${n0(s.day + 1)} 天</span></button><button class="pill goal" data-a="mission">${ic('flag', 17)}<span>${m ? m.t : '全部目標完成'}</span></button><button class="pill gear" data-a="settings" aria-label="設定">${ic('gear', 19)}</button></div>
   <button class="stats" data-a="people"><div class="st">${ic('pop', 30)}<div><b>${Math.floor(s.pop + .02)}<i>/${H}</i></b><small class="${cls(p)}">${p === 0 ? (s.pop >= H - .5 ? (H >= MAX_POP ? '最大人口' : '房屋滿了') : '停止成長') : '每天 ' + d1(p)}</small></div></div><div class="st">${ic(s.miss.length || E.mood(s) < .7 ? 'sad' : 'happy', 28)}<div><b>${Math.min(100, Math.round(E.mood(s) * 100))}%</b><small>滿意度</small></div></div><div class="st">${ic('coin', 28)}<div><b>${n0(s.gold)}</b><small class="${cls(inc)}">薪稅 ${d1(inc) || 0}</small></div></div></button>
   <div class="goods">${top.map(x => { const bad = s.miss.includes(x.g), dl = k[x.g] < -.01 && !x.next ? s.st[x.g] / -k[x.g] : null; return `<button class="g ${bad || (dl !== null && dl < 5) ? 'warn' : ''}" data-a="good" data-g="${x.g}">${gi(x.g, 24)}<div><b>${n0(s.st[x.g])}</b><small>${bad ? '缺貨' : x.next ? x.next + '人起' : dl !== null ? '剩' + n0(Math.min(999, dl)) + '天' : (d1(k[x.g]) || '+0') + '/天'}</small></div></button>`; }).join('')}<button class="g all" data-a="tab" data-t="store"><div><b>20</b><small>全部</small></div></button></div>${s.ev.length ? `<div class="evs">${s.ev.map((e, i) => `<button class="evp ${EVENTS[e.k].good ? 'good' : ''}" data-a="event" data-i="${i}">${evIcon(e, 20)}<span>${evName(e)}，${evLeft(e)}</span></button>`).join('')}</div>` : ''}`);
@@ -208,7 +209,7 @@ const SHEETS = {
     return `<h2 style="text-align:center;font-size:25px;margin-bottom:8px">海港商會</h2><p>把 20 人的小漁港，經營成 1000 人的城鎮。</p><div class="kv" style="padding:7px 0"><span>${ic('pop', 28)}蓋房屋讓人口成長，需要的商品也會變多</span></div><div class="kv" style="padding:7px 0"><span>${ic('box', 28)}缺少食物或衣服，人口會慢慢減少</span></div><div class="kv" style="padding:7px 0"><span>${ic('sail', 28)}派船賣貨賺錢，買回自己做不出來的東西</span></div>${inst ? '' : '<p style="background:#fff5d6;border-radius:12px;padding:10px 12px;margin-top:12px">用 iPhone 玩：先按 Safari 的「分享」，選「加入主畫面」，再從主畫面打開。主畫面的存檔和 Safari 是分開的，所以先加入再開始玩。</p>'}<button class="btn" data-a="start">開始經營</button><button class="btn alt" data-a="setup">選地圖、難度或劇本</button>`;
   },
   settings() {
-    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><h3>三個存檔</h3><button class="btn alt" data-a="slots">切換海港或重新開始</button><p class="sum2" style="text-align:center">試玩版 1.2.1</p>`;
+    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><h3>三個存檔</h3><button class="btn alt" data-a="slots">切換海港或重新開始</button><p class="sum2" style="text-align:center">試玩版 1.2.2</p>`;
   },
   end() { return head('1000 人的海港', ic('happy', 34)) + `<p>第 ${n0(s.day + 1)} 天，你的小漁港成為 1000 人的城鎮。貿易總收支 ${n0(s.stat.earned)} 金幣，共 ${s.stat.trips} 趟航行。</p><p>可以繼續經營，也可以換地圖和難度再玩一局，或挑戰特殊建築、成就，或讓五座城鎮都成長到最大。</p><h3>最快到 1000 人</h3>${(store.get(REC) || []).slice(0, 5).map(r => `<div class="kv"><span>第 ${r.day} 天</span><span>${r.cfg}</span></div>`).join('')}<button class="btn" data-a="close">繼續經營</button><button class="btn alt" data-a="slots">開新的海港</button>`; },
   slots() {
@@ -298,7 +299,10 @@ const ACT = {
     const i = setup.slot ?? opt.slot; if (store.get(KEYS[i])?.day > 1 && !demoTap('create')) return; if (i !== opt.slot) save();
     const { slot, ...pick } = setup, cfg = pick.scene ? { scene: pick.scene } : pick; if (!cfg.scene) delete cfg.scene; opt.slot = i; opt.seenIntro = true; store.set(OPT, opt); openGame(E.newGame(undefined, cfg)); if (cfg.scene) return openSheet('mission'); setSpeed(1); toast('flag', E.goal(s).t);
   },
-  update() { waiting?.postMessage('skip'); },
+  update() { // 換成新版後重新載入；手機沒有通知換好時，也在兩秒後重新載入
+    const b = document.querySelector('[data-a=update]'); if (b) { b.disabled = true; b.querySelector('span').textContent = '正在更新'; } updating = true; save();
+    navigator.serviceWorker.getRegistration().then(r => (r?.waiting || waiting)?.postMessage('skip')).catch(() => {}); setTimeout(restart, 2000);
+  },
 };
 let down = false;
 addEventListener('pointerdown', () => { down = true; }, true); for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => setTimeout(() => { down = false; }, 60), true);
@@ -352,7 +356,7 @@ function warn() { // 新需求出現之前先提醒
 function save() { if (!wiped) saveOk = store.set(KEYS[opt.slot], s); }
 /** 換成另一局 */
 function openGame(g) { s = g; for (const e of $('toasts').querySelectorAll('div')) e.remove(); warned.clear(); speed = 0; acc = 0; sheet = null; town.ghost = null; town.view.x = 13.5 * T; town.view.y = 24 * T; town.clamp(); town.folk.reset(); town.setLand(s); goTab('town'); save(); }
-let prev = 0, ui = 0, sv = 0, acc = 0, waiting = null, crashed = false;
+let prev = 0, ui = 0, sv = 0, acc = 0, waiting = null, updating = false, restarted = false, crashed = false;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.25, (now - prev) / 1000); prev = now; if (document.hidden) return;
   try {
@@ -365,14 +369,20 @@ function frame(now) {
   } catch (e) { if (!crashed) { crashed = true; console.error(e); toast('bell', '發生錯誤，請關掉遊戲再打開', true); } }
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else prev = performance.now(); });
-addEventListener('resize', () => town.resize());
+/** 從 iPhone 主畫面開啟時，系統回報的高度會少一段狀態列，底部會露出空白，所以改用整個螢幕的高度 */
+function fit() {
+  if (!navigator.standalone) return; const tall = innerHeight >= innerWidth, a = [screen.width, screen.height], full = tall ? Math.max(...a) : Math.min(...a), gap = full - innerHeight;
+  document.documentElement.classList.toggle('short', gap > 0 && gap <= 70); document.body.style.height = gap > 0 && gap <= 70 ? full + 'px' : '';
+}
+addEventListener('resize', () => { fit(); town.resize(); });
 
 // ---------- 離線與更新 ----------
+function restart() { if (restarted) return; restarted = true; save(); wiped = true; location.reload(); }
 if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
-  const had = !!navigator.serviceWorker.controller; let once = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; save(); wiped = true; location.reload(); } });
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had || updating) restart(); });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
-    const ready = w => { if (!w || !navigator.serviceWorker.controller) return; waiting = w; const e = document.createElement('button'); e.className = 'toast'; e.dataset.a = 'update'; e.innerHTML = ic('bell', 24) + '<span>有新版本，點這裡更新</span>'; $('toasts').append(e); };
+    const ready = w => { if (!w || !navigator.serviceWorker.controller) return; waiting = w; document.querySelector('[data-a=update]')?.remove(); const e = document.createElement('button'); e.className = 'toast'; e.dataset.a = 'update'; e.innerHTML = ic('bell', 24) + '<span>有新版本，點這裡更新</span>'; $('toasts').append(e); };
     ready(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') ready(w); }); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
   }).catch(() => {});
@@ -381,7 +391,7 @@ navigator.storage?.persist?.().catch?.(() => {});
 
 (async () => {
   try {
-    town.resize(); town.pad = { top: 170, bottom: 140 }; town.view.z = Math.min(1.5, town.w / 340); town.view.y = 24 * T; town.clamp(); await Promise.all([town.init(), town.setLand(s), document.fonts.load('16px Huninn', '海').catch(() => {})]);
+    fit(); town.resize(); town.pad = { top: 170, bottom: 140 }; town.view.z = Math.min(1.5, town.w / 340); town.view.y = 24 * T; town.clamp(); await Promise.all([town.init(), town.setLand(s), document.fonts.load('16px Huninn', '海').catch(() => {})]);
     if (saved && !E.load(saved)) { store.set(KEYS[opt.slot] + '-broken', saved); toast('bell', '舊存檔無法讀取，已從頭開始', true); }
     draw(); if (!opt.seenIntro) openSheet('intro'); else if (s.day > 0) toast('play', '讀取完成，選擇速度後繼續');
     $('boot').remove(); prev = performance.now(); requestAnimationFrame(frame);

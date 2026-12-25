@@ -1,5 +1,5 @@
 // 第一次開啟後把整個遊戲存在手機裡，之後沒有網路也能玩。VERSION 由 npm run release 更新。
-const VERSION = '9619900f45';
+const VERSION = 'fffcc8d032';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/art.js', 'js/data.js', 'js/engine.js', 'js/folk.js', 'js/sea.js', 'js/town.js', 'fonts/huninn.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const CACHE = 'harbor-town-' + VERSION;
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));

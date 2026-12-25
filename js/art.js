@@ -157,7 +157,7 @@ export function ground(m, box) {
   for (const q of [[0, 60], [24, 60], [0, 150], [24, 150], [0, 224], [24, 224], [-62, 104], [-62, 120], [86, 104], [86, 120], [-62, 180], [-62, 196], [86, 180], [86, 196]]) s += `<circle cx="${dx + q[0]}" cy="${H + q[1]}" r="3.600" fill="#6b4630"/>`;
   for (const q of [[4, 50], [13, 57], [-40, 108], [52, 184]]) s += `<rect x="${dx + q[0]}" y="${H + q[1]}" width="9" height="9" fill="#b77f49" stroke="#7a5036"/><path d="M${dx + q[0]} ${H + q[1]}l9 9m0-9l-9 9" stroke="#7a5036" stroke-width=".8"/>`;
   // 地圖外圍的樹林
-  for (let i = 0; i < 330; i++) {
+  for (let i = 0; i < 520; i++) {
     const x = box.x + R() * box.w, y = box.y + R() * (H + 10 - box.y); if (x > -12 && x < W + 12 && y > -12) continue;
     if (roads.some(q => x > q[0] - 12 && x < q[0] + q[2] + 12 && y > q[1] - 12 && y < q[1] + q[3] + 12)) continue;
     s += tree(x, y, .8 + R() * .5, R() > .25);

@@ -5,7 +5,8 @@ import { Folk } from './folk.js';
 import { ROADS, burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
-export const BOX = { x: -110, y: -110, w: W + 220, h: H + 440 };
+const TOP = 400; // 地圖北邊多畫的樹林，讓最上面的建築可以拉到資訊列下方
+export const BOX = { x: -110, y: -TOP, w: W + 220, h: H + 330 + TOP };
 const COLORS = ['#e2574c', '#3b82b5', '#f0b63d', '#8a62a8', '#fffdf6', '#2f7a4c'];
 const SHIP_COL = ['#e2574c', '#f0b63d', '#3b82b5', '#7a9a54', '#8a62a8'];
 const DOCK_X = 13 * T + 13;
@@ -28,7 +29,7 @@ const hash = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 export class Town {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.sp = {}; this.view = { x: 13.5 * T, y: 22.5 * T, z: 1 };
-    this.ghost = null; this.sel = null; this.dirty = true; this.clock = 0; this.pad = { top: 0, bottom: 0 }; this.trees = [];
+    this.ghost = null; this.sel = null; this.dirty = true; this.clock = 0; this.pad = { top: 0, bottom: 0 }; this.hud = 230; this.trees = [];
     for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) if (!isRoad(c, r)) {
       const d = Math.hypot(c - 13, (r - 21) * .8), p = hash(c, r); if (p < Math.min(.62, d * .045)) this.trees.push({ c, r, x: (c + .3 + hash(r, c) * .4) * T, y: (r + .3 + hash(c + 9, r) * .4) * T, k: Math.floor(hash(c, r + 5) * 4) });
     }
@@ -54,13 +55,13 @@ export class Town {
   resize() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
     this.w = r.width; this.h = r.height; this.d = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d);
-    this.minZ = Math.max(this.w / BOX.w, this.h / BOX.h, .42); this.clamp(); this.dirty = true;
+    this.minZ = Math.max(this.w / BOX.w, this.h / (H + 440), .42); this.clamp(); this.dirty = true;
   }
   clamp() {
     const v = this.view; v.z = Math.max(this.minZ, Math.min(2.6, v.z));
     const hw = this.w / 2 / v.z, hh = this.h / 2 / v.z;
     const lim = (p, a, b, h) => (b - a < h * 2 ? (a + b) / 2 : Math.max(a + h, Math.min(b - h, p)));
-    v.x = lim(v.x, BOX.x, BOX.x + BOX.w, hw); v.y = lim(v.y, BOX.y, BOX.y + BOX.h, hh);
+    v.x = lim(v.x, BOX.x, BOX.x + BOX.w, hw); v.y = lim(v.y, Math.max(BOX.y, -Math.max(110, (this.hud + 14) / v.z)), BOX.y + BOX.h, hh);
   }
   toWorld(px, py) { const v = this.view; return [(px - this.w / 2) / v.z + v.x, (py - this.h / 2) / v.z + v.y]; }
   toScreen(x, y) { const v = this.view; return [(x - v.x) * v.z + this.w / 2, (y - v.y) * v.z + this.h / 2]; }
