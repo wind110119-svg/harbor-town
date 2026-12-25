@@ -1,6 +1,7 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
 import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS } from './data.js';
 import { T, I, building, isShed, snowcap, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
+import { Folk } from './folk.js';
 import { occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
@@ -31,10 +32,7 @@ export class Town {
     for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) if (!isRoad(c, r)) {
       const d = Math.hypot(c - 13, (r - 21) * .8), p = hash(c, r); if (p < Math.min(.62, d * .045)) this.trees.push({ c, r, x: (c + .3 + hash(r, c) * .4) * T, y: (r + .3 + hash(c + 9, r) * .4) * T, k: Math.floor(hash(c, r + 5) * 4) });
     }
-    this.men = Array.from({ length: 46 }, (_, i) => {
-      const v = hash(i, 1) > .5, a = v ? MAP.roadCols : MAP.roadRows, near = v ? [1, 0, 2][i % 3] : [3, 4, 2, 1, 0][i % 5];
-      return { v, at: (a[near] + .3 + hash(i, 2) * .4) * T, o: hash(i, 3) * 900, s: (7 + hash(i, 4) * 8), len: v ? 14 * T : 15 * T, col: COLORS[i % 6] };
-    });
+    this.folk = new Folk(); this.walked = 0;
   }
   async init() {
     const j = [], add = (n, ...a) => j.push(raster(...a).then(r => this.sp[n] = r));
@@ -77,6 +75,7 @@ export class Town {
   }
   draw(s, now, days) {
     const { g, view: v, d, sp } = this; if (!sp.ground) return;
+    if (this.follow && this.follow.x !== undefined) this.focus(this.follow.x, this.follow.y);
     if (this.go) { const a = this.go, dx = a.x - v.x, dy = a.y - v.y; v.x += dx * .2; v.y += dy * .2; const px = v.x, py = v.y; this.clamp(); if (Math.abs(dx) + Math.abs(dy) < .6 || (px !== v.x && py !== v.y)) this.go = null; }
     g.setTransform(d * v.z, 0, 0, d * v.z, d * (this.w / 2 - v.x * v.z), d * (this.h / 2 - v.y * v.z));
     const x0 = v.x - this.w / 2 / v.z - 60, x1 = v.x + this.w / 2 / v.z + 60, y0 = v.y - this.h / 2 / v.z - 60, y1 = v.y + this.h / 2 / v.z + 60;
@@ -89,9 +88,14 @@ export class Town {
     const occ = occupied(s);
     for (const t of this.trees) if (seen(t.x, t.y) && !occ.has(t.c + ',' + t.r) && !this.blocked?.has(t.c + ',' + t.r)) { if (this.ghost) g.globalAlpha = .45; put('t' + t.k + sea, t.x - 18, t.y - 18); g.globalAlpha = 1; }
     const lvS = sp['h' + s.lv]; g.drawImage(lvS.c, DOCK_X + 24, H + 4, lvS.w * .86, lvS.h * .86);
-    // 行人
-    const n = Math.min(this.men.length, Math.ceil(s.pop / 9));
-    for (let i = 0; i < n; i++) { const m = this.men[i], p = (m.o + this.clock * m.s) % (m.len * 2), q = p < m.len ? p : m.len * 2 - p, x = m.v ? m.at : 6 * T + q, y = m.v ? 14.5 * T + q : m.at; if (!seen(x, y)) continue; g.fillStyle = 'rgba(35,67,31,.3)'; g.beginPath(); g.ellipse(x + 1.5, y + 2, 4, 3, 0, 0, 7); g.fill(); g.fillStyle = m.col; g.beginPath(); g.ellipse(x, y, 4, 3, 0, 0, 7); g.fill(); g.fillStyle = '#5a3a26'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); }
+    // 居民
+    this.folk.update(s, Math.min(1, this.clock - this.walked)); this.walked = this.clock;
+    for (const p of this.folk.list) {
+      if (!this.folk.seen(p) || !seen(p.x, p.y)) continue; const sway = Math.sin(p.step) * 1.6; g.save(); g.translate(p.x, p.y); if (this.follow === p) { g.strokeStyle = '#ffcf4a'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.stroke(); }
+      g.fillStyle = 'rgba(35,67,31,.3)'; g.beginPath(); g.ellipse(2, 3, 5, 4, 0, 0, 7); g.fill(); g.rotate(p.dir); g.fillStyle = '#4a3528'; g.beginPath(); g.ellipse(sway, -2, 2.6, 1.5, 0, 0, 7); g.ellipse(-sway, 2, 2.6, 1.5, 0, 0, 7); g.fill();
+      g.fillStyle = COLORS[p.col]; g.beginPath(); g.ellipse(0, 0, 3.4, 5.2, 0, 0, 7); g.fill(); g.fillStyle = '#ffd9ae'; g.beginPath(); g.arc(.8, 0, 2.7, 0, 7); g.fill(); g.fillStyle = p.job && p.act !== 'back' ? '#e8b23d' : ['#5a3a26', '#2f2a28', '#8a5a34'][p.i % 3]; g.beginPath(); g.arc(-.4, 0, 2.5, 0, 7); g.fill(); g.restore();
+      const icon = p.load ? 'b_' + p.load : s.miss.length && p.i % 4 === 0 ? 'x_' + s.miss[p.i % s.miss.length] : null; if (icon) put(icon, p.x - 7, p.y - 20, 15, 15);
+    }
     const run = efficiency(s);
     for (const b of s.b) {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; put(b.k + (D.house ? b.id % 6 : 0), x, y);

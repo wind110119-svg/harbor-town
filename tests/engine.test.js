@@ -29,7 +29,7 @@ test('從頭玩可以到 1000 人，途中數值都正常', () => {
   const { s } = play({ skill: 2, days: 700, onDay: s => { assert.ok(s.gold >= 0 && s.pop <= MAX_POP); for (const g of E.names) assert.ok(s.st[g] >= -1e-6 && s.st[g] <= E.cap(s) + 1e-6, g); } }); assert.ok(s.pop >= 999.5, '只到 ' + s.pop); assert.ok(s.lv >= 3); assert.ok(s.day > 150);
 });
 test('完全不貿易也不會卡死', () => { const { s } = play({ trade: false, days: 200 }); assert.ok(s.pop >= 20); });
-test('離線清單包含所有程式檔案', () => { const sw = readFileSync('sw.js', 'utf8'); for (const f of JSON.parse(sw.match(/FILES = (\[.*?\])/)[1].replaceAll("'", '"'))) if (f !== './') assert.ok(existsSync(f), f); for (const f of ['app', 'art', 'data', 'engine', 'sea', 'town']) assert.ok(sw.includes(`js/${f}.js`)); assert.ok(Object.values(GOODS).every(g => g.icon)); });
+test('離線清單包含所有程式檔案', () => { const sw = readFileSync('sw.js', 'utf8'); for (const f of JSON.parse(sw.match(/FILES = (\[.*?\])/)[1].replaceAll("'", '"'))) if (f !== './') assert.ok(existsSync(f), f); for (const f of ['app', 'art', 'data', 'engine', 'folk', 'sea', 'town']) assert.ok(sw.includes(`js/${f}.js`)); assert.ok(Object.values(GOODS).every(g => g.icon)); });
 test('城鎮缺貨時漲價，充足時跌價', () => {
   const s = E.newGame(), c = '霧灣', v = q => { s.city[c].s.陶器 = q; return E.sellValue(s, c, '陶器', 1); }, k = CITIES[c].wants.陶器[0] * 1.2 * 30;
   assert.ok(v(0) > v(k / 2) * 1.5 && v(k / 2) > v(k) * 1.5); const b = q => { s.city[c].t.木材 = q; return E.buyCost(s, c, '木材', 1); }; assert.ok(b(5) > b(144) * 1.5);
@@ -81,3 +81,9 @@ test('冬天農田停產、衣服用得更多；春天恢復；食物充足就�
   for (let i = 0; i < 15; i++) { fill(s); run(s, 1); } assert.equal(E.season(s).name, '春'); assert.ok(E.rates(s).make.蔬菜 > 0); assert.equal(s.stat.winters, 1);
 });
 test('沒有四季的舊存檔從春天開始', () => { const s = JSON.parse(JSON.stringify(play({ days: 50 }).s)); delete s.yr0; delete s.sea; delete s.cold; const t = E.load(s); assert.equal(E.season(t).name, '春'); assert.ok(E.seasonDay(t) < .01); });
+test('居民沿著道路走，不會走進海裡；會說出缺少的東西', async () => {
+  const { Folk, route, says, doing } = await import('../js/folk.js'); const { s } = play({ days: 160 }), f = new Folk(), road = v => [6, 13, 20].some(c => Math.abs(v[0] / 26 - c - .5) < .01), row = v => [4, 9, 14, 19, 24].some(r => Math.abs(v[1] / 26 - r - .5) < .01);
+  for (const a of s.b) for (const b of s.b) { const w = route(a, b).slice(1, -1); for (let i = 1; i < w.length; i++) { const p = w[i - 1], q = w[i]; assert.ok((p[0] === q[0] && road(p)) || (p[1] === q[1] && row(p)), `${a.k}→${b.k}`); } }
+  for (let i = 0; i < 600; i++) f.update(s, .5); assert.equal(f.list.length, Math.ceil(s.pop / 7)); assert.ok(new Set(f.list.map(p => p.act)).size >= 4); assert.ok(f.list.every(p => p.x > 0 && p.x < 27 * 26 && doing(s, p) && says(s, p).length));
+  s.miss = ['蔬菜']; assert.ok(says(s, f.list[0])[0][0].includes('蔬菜'));
+});

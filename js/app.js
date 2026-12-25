@@ -3,6 +3,7 @@ import * as E from './engine.js';
 import { DAY_SECONDS, SPEEDS, MAX_POP, GOODS, CATS, NEEDS, POP, BUILDINGS, TABS, WORKERS, COMFORT, PORTS, SHIPS, SKILLS, SKILL_MAX, CAPTAIN_DAYS, PIRATES, CITIES, ACHIEVEMENTS, CHAPTERS, EVENTS, EVENT_RULES, ORDER_RULES, MAP, LEVELS, STARTS, LANDS, MARKETS, SITE, YEAR, SEASONS, WEATHER } from './data.js';
 import { I, ic, building, fleet, svgDoc, T } from './art.js';
 import { Town } from './town.js';
+import { doing, says } from './folk.js';
 import { seaMap } from './sea.js';
 
 const $ = id => document.getElementById(id), KEYS = ['harbor-town-save', 'harbor-town-save-2', 'harbor-town-save-3'], REC = 'harbor-town-records', OPT = 'harbor-town-options';
@@ -126,6 +127,10 @@ const SHEETS = {
     const food = days ? ['蔬菜', '小麥', '麵包'].filter(g => r.use[g] > 0 && (g !== '麵包' || !r.make.麵包)) : [];
     return head(`第 ${E.year(s)} 年，${q.name}天`, ic(q.icon, 34)) + `<p>${q.text}</p><div class="kv"><span>這一季還有</span><span>${left} 天</span></div><div class="kv"><span>今天天氣</span><span style="white-space:nowrap">${w.name}</span></div><p class="sum2">${w.text}</p>${food.length ? `<h3>${i === 3 ? '到春天還需要' : '過冬需要存'}</h3>${food.map(g => { const n = Math.ceil(r.use[g] * days); return `<div class="kv"><span>${gi(g, 24)}${g}</span><span class="${s.st[g] >= n ? 'up' : 'dn'}">${n0(s.st[g])} / ${n} 件</span></div>`; }).join('')}` : ''}<h3>接下來</h3>${[1, 2, 3].map(k => { const x = SEASONS[(i + k) % 4]; return `<div class="kv left"><span>${ic(x.icon, 26)}<span>${x.name}天，${left + YEAR.days * (k - 1)} 天後<br><span style="font-size:14px;color:var(--sub)">${x.text}</span></span></span></div>`; }).join('')}`;
   },
+  person({ i }) {
+    const p = town.folk.list[i]; if (!p) return null; const h = s.b.find(b => b.id === p.home), job = s.b.find(b => b.id === p.job), q = h && E.homeComfort(s, h);
+    return head(p.name, ic('worker', 34)) + `<p>${doing(s, p)}。</p>${says(s, p).map(([t, k, v]) => `<div class="say"><span>「${t}」</span>${k === 'good' ? `<button class="btn alt" data-a="good" data-g="${v}">${gi(v, 20)}看${v}</button>` : k === 'goto' ? `<button class="btn alt" data-a="goto" data-k="${v}">蓋${v}</button>` : ''}</div>`).join('')}<div class="kv"><span>工作</span><span>${job ? job.k + '工人' : '沒有固定工作'}</span></div>${q ? `<div class="kv"><span>住處</span><span class="${q.v >= .8 ? 'up' : q.v < .55 ? 'dn' : ''}">${h.k}，居住品質 ${Math.round(q.v * 100)}%</span></div>` : ''}`;
+  },
   people() {
     const r = E.rates(s), H = E.housing(s), p = popRate(), j = E.jobs(s), w = E.workers(s), next = NEEDS.find(n => s.pop < n.from);
     const why = p > 0 ? '基本需求都有供應，人口正在成長。' : p < 0 ? (s.pop > H + .5 ? '房屋不夠住，人口正在減少。' : `缺少${s.miss.filter(g => E.NEEDS_BY_NAME[g].basic).join('、')}，人口正在減少。`) : s.miss.length ? `缺少${s.miss.join('、')}，人口停止成長。` : H >= MAX_POP ? '已經是最大人口。' : '房屋滿了，再蓋房屋就會繼續成長。';
@@ -184,7 +189,7 @@ const SHEETS = {
     return `<h2 style="text-align:center;font-size:25px;margin-bottom:8px">海港商會</h2><p>把 20 人的小漁港，經營成 1000 人的城鎮。</p><div class="kv" style="padding:7px 0"><span>${ic('pop', 28)}蓋房屋讓人口成長，需要的商品也會變多</span></div><div class="kv" style="padding:7px 0"><span>${ic('box', 28)}缺少食物或衣服，人口會慢慢減少</span></div><div class="kv" style="padding:7px 0"><span>${ic('sail', 28)}派船賣貨賺錢，買回自己做不出來的東西</span></div>${inst ? '' : '<p style="background:#fff5d6;border-radius:12px;padding:10px 12px;margin-top:12px">用 iPhone 玩：先按 Safari 的「分享」，選「加入主畫面」，再從主畫面打開。主畫面的存檔和 Safari 是分開的，所以先加入再開始玩。</p>'}<button class="btn" data-a="start">開始經營</button><button class="btn alt" data-a="setup">自己選地圖和難度</button>`;
   },
   settings() {
-    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><h3>三個存檔</h3><button class="btn alt" data-a="slots">切換海港或重新開始</button><p class="sum2" style="text-align:center">試玩版 0.8</p>`;
+    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><h3>三個存檔</h3><button class="btn alt" data-a="slots">切換海港或重新開始</button><p class="sum2" style="text-align:center">試玩版 0.9</p>`;
   },
   end() { return head('1000 人的海港', ic('happy', 34)) + `<p>第 ${n0(s.day + 1)} 天，你的小漁港成為 1000 人的城鎮。貿易總收支 ${n0(s.stat.earned)} 金幣，共 ${s.stat.trips} 趟航行。</p><p>可以繼續經營，也可以換地圖和難度再玩一局，或挑戰特殊建築、成就，或讓五座城鎮都成長到最大。</p><h3>最快到 1000 人</h3>${(store.get(REC) || []).slice(0, 5).map(r => `<div class="kv"><span>第 ${r.day} 天</span><span>${r.cfg}</span></div>`).join('')}<button class="btn" data-a="close">繼續經營</button><button class="btn alt" data-a="slots">開新的海港</button>`; },
   slots() {
@@ -196,18 +201,18 @@ const SHEETS = {
   },
 };
 const FROZEN = ['settings', 'intro', 'end', 'setup', 'slots']; // 開著的時候不重畫，避免打字被清掉
-function openSheet(k, a = {}) { sheet = { k, ...a }; sure = null; $('sheet')._h = null; $('sheet').hidden = false; drawSheet(true); $('sheet').scrollTop = 0; $('sheet').style.animation = 'none'; void $('sheet').offsetWidth; $('sheet').style.animation = ''; }
+function openSheet(k, a = {}) { sheet = { k, ...a }; if (k !== 'person') town.follow = null; sure = null; $('sheet')._h = null; $('sheet').hidden = false; drawSheet(true); $('sheet').scrollTop = 0; $('sheet').style.animation = 'none'; void $('sheet').offsetWidth; $('sheet').style.animation = ''; }
 function drawSheet(force) {
   const el = $('sheet'); if (!sheet) { el.hidden = true; $('shade').hidden = true; el._h = null; return; }
   if (!force && FROZEN.includes(sheet.k)) return; const h = SHEETS[sheet.k](sheet); if (h === null) return closeSheet();
   const y = el.scrollTop; html(el, h); el.scrollTop = y; el.className = sheet.k === 'build' ? 'dock' : ''; el.hidden = false; $('shade').hidden = sheet.k === 'build' || sheet.k === 'place';
 }
-function closeSheet() { const k = sheet?.k; sheet = null; sure = null; town.sel = null; if (tab === 'build' && !town.ghost && k === 'build') tab = 'town'; else if (tab === 'build' && !town.ghost) return openSheet('build'); draw(); }
+function closeSheet() { const k = sheet?.k; sheet = null; sure = null; town.sel = town.follow = null; if (tab === 'build' && !town.ghost && k === 'build') tab = 'town'; else if (tab === 'build' && !town.ghost) return openSheet('build'); draw(); }
 function draw() { $('toasts').className = tab === 'sea' || tab === 'store' ? 'low' : ''; hud(); side(); nav(); page(); drawSheet(); town.dirty = true; }
 
 // ---------- 操作 ----------
 function setSpeed(i) { speed = i; if (i) lastSpeed = i; draw(); }
-function goTab(t) { town.ghost = null; tab = t; sheet = null; town.sel = null; if (t === 'build') openSheet('build'); draw(); $('page').scrollTop = 0; }
+function goTab(t) { town.ghost = town.follow = null; tab = t; sheet = null; town.sel = null; if (t === 'build') openSheet('build'); draw(); $('page').scrollTop = 0; }
 function startPlace(k, near) {
   const [x, y] = near || town.toWorld(town.w / 2, town.h * .38), p = E.findSpot(s, k, Math.min(MAP.cols, Math.max(0, x / T)), Math.min(MAP.rows, Math.max(0, y / T))); if (!p) { toast('bell', '沒有空地了，可以拆除舊建築', true); return; }
   town.ghost = { k, ...p }; if (town.view.z < .95) town.view.z = .95; tab = 'build'; openSheet('place'); const d = BUILDINGS[k]; town.pad = { top: 60, bottom: 130 }; town.focus((p.c + d.w / 2) * T, (p.r + d.h / 2) * T); draw();
@@ -268,7 +273,7 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 town.attach({
   tap(x, y) {
     if (town.ghost) { const d = BUILDINGS[town.ghost.k]; Object.assign(town.ghost, clampSpot(d, Math.round(x / T - d.w / 2), Math.round(y / T - d.h / 2))); return drawSheet(); }
-    if (tab === 'build') return goTab('town'); const b = town.hit(s, x, y); if (b === 'port') return openSheet('port'); if (b) { town.sel = b.id; openSheet('info', { id: b.id }); town.pad = { top: 0, bottom: 260 }; town.focus((b.c + 1) * T, (b.r + 1) * T); }
+    if (tab === 'build') return goTab('town'); const b = town.hit(s, x, y), man = town.folk.hit(x, y, b ? 7 : Math.max(12, 20 / town.view.z)); if (man) { openSheet('person', { i: man.i }); town.follow = man; town.pad = { top: 60, bottom: 330 }; return; } if (b === 'port') return openSheet('port'); if (b) { town.sel = b.id; openSheet('info', { id: b.id }); town.pad = { top: 0, bottom: 260 }; town.focus((b.c + 1) * T, (b.r + 1) * T); }
   },
   ghost(c, r) { Object.assign(town.ghost, clampSpot(BUILDINGS[town.ghost.k], c, r)); drawSheet(); },
 });
@@ -300,13 +305,14 @@ function onEvent(e) {
   else if (e.e === 'out') { if (e.basic && opt.autoPause && speed && !town.ghost && (!sheet || sheet.k === 'build')) { speed = 0; tab = 'town'; openSheet('short', { g: e.g }); } else toast(GOODS[e.g].icon, `${e.g}用完了`, true); }
 }
 function warn() { // 新需求出現之前先提醒
+  if (!opt.folk && speed && s.day > 1) { opt.folk = true; store.set(OPT, opt); toast('worker', '點一下路上的居民，可以知道他們在做什麼、缺什麼'); }
   const n = NEEDS.find(q => q.from > s.pop); if (n && s.pop > n.from * .82 && !warned.has(n.g)) { warned.add(n.g); if (s.st[n.g] < 10) toast(GOODS[n.g].icon, `${n.from} 人時會開始需要${n.g}，先準備`); }
   const f = COMFORT.needs.find(q => s.pop >= q.from && !E.has(s, q.k)); if (f && !warned.has(f.k)) { warned.add(f.k); toast('heart', `居民希望住宅附近有${f.k}，在「建造」的「生活」裡`); }
   if (s.pop < POP.min + 0.1) return; const r = E.rates(s); for (const q of E.activeNeeds(s)) if (q.basic) { const k = r.use[q.g] - r.make[q.g], id = 'low' + q.g; if (k > .01 && s.st[q.g] / k < 6 && s.st[q.g] > 0) { if (!warned.has(id)) { warned.add(id); toast(GOODS[q.g].icon, `${q.g}只剩不到 6 天`, true); } } else if (s.st[q.g] / Math.max(k, .01) > 15) warned.delete(id); }
 }
 function save() { if (!wiped) saveOk = store.set(KEYS[opt.slot], s); }
 /** 換成另一局 */
-function openGame(g) { s = g; warned.clear(); speed = 0; acc = 0; sheet = null; town.ghost = null; town.view.x = 13.5 * T; town.view.y = 24 * T; town.clamp(); town.setLand(s); goTab('town'); save(); }
+function openGame(g) { s = g; warned.clear(); speed = 0; acc = 0; sheet = null; town.ghost = null; town.view.x = 13.5 * T; town.view.y = 24 * T; town.clamp(); town.folk.reset(); town.setLand(s); goTab('town'); save(); }
 let prev = 0, ui = 0, sv = 0, acc = 0, waiting = null, crashed = false;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.25, (now - prev) / 1000); prev = now; if (document.hidden) return;
