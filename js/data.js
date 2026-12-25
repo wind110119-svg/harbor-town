@@ -11,9 +11,9 @@ export const GOODS = {
   香料: { icon: 'spice', cat: 'need' },
   木材: { icon: 'wood', cat: 'mat' }, 石材: { icon: 'stone', cat: 'mat' }, 磚塊: { icon: 'brick', cat: 'mat' },
   工具: { icon: 'tool', cat: 'mat' }, 玻璃: { icon: 'glass', cat: 'mat' },
-  麵粉: { icon: 'flour', cat: 'part' }, 布料: { icon: 'cloth', cat: 'part' }, 木桶: { icon: 'barrel', cat: 'part' }, 藥品: { icon: 'med', cat: 'part' },
+  麵粉: { icon: 'flour', cat: 'part' }, 布料: { icon: 'cloth', cat: 'part' }, 木桶: { icon: 'barrel', cat: 'part' }, 藥品: { icon: 'med', cat: 'part' }, 鐵: { icon: 'iron', cat: 'part' },
   小麥: { icon: 'wheat', cat: 'raw' }, 羊毛: { icon: 'wool', cat: 'raw' }, 黏土: { icon: 'clay', cat: 'raw' },
-  鐵: { icon: 'iron', cat: 'raw' }, 沙子: { icon: 'sand', cat: 'raw' }, 牛奶: { icon: 'milk', cat: 'raw' },
+  鐵礦石: { icon: 'ore', cat: 'raw' }, 沙子: { icon: 'sand', cat: 'raw' }, 牛奶: { icon: 'milk', cat: 'raw' },
   葡萄: { icon: 'grape', cat: 'raw' }, 皮革: { icon: 'hide', cat: 'raw' },
 };
 export const CATS = { need: '居民需要', mat: '建材', part: '加工品', raw: '原料' };
@@ -46,6 +46,7 @@ export const BUILDINGS = {
   黏土坑: { tab: 'raw', w: 3, h: 2, cost: 150, mat: { 木材: 10 }, out: ['黏土', 4], pop: 150 },
   採石場: { tab: 'raw', w: 3, h: 2, cost: 250, mat: { 木材: 20 }, out: ['石材', 2], pop: 150 },
   採沙場: { tab: 'raw', w: 3, h: 2, cost: 200, mat: { 木材: 15 }, out: ['沙子', 4], pop: 200 },
+  礦場: { tab: 'raw', w: 3, h: 2, cost: 300, mat: { 木材: 25 }, out: ['鐵礦石', 4], pop: 200 },
   獵場: { tab: 'raw', w: 3, h: 2, cost: 250, mat: { 木材: 20 }, out: ['皮革', 2], pop: 400 },
   乳牛場: { tab: 'raw', w: 4, h: 2, cost: 350, mat: { 木材: 25 }, out: ['牛奶', 4], pop: 500 },
   葡萄園: { tab: 'raw', w: 3, h: 2, cost: 350, mat: { 木材: 20 }, out: ['葡萄', 4], pop: 600 },
@@ -53,6 +54,7 @@ export const BUILDINGS = {
   裁縫鋪: { tab: 'work', w: 2, h: 2, cost: 300, mat: { 木材: 20 }, inp: { 布料: 1 }, out: ['衣服', 1], pop: 110 },
   磚窯: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 黏土: 2 }, out: ['磚塊', 2], pop: 150 },
   陶坊: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 黏土: 2 }, out: ['陶器', 2], pop: 180 },
+  冶煉廠: { tab: 'work', w: 2, h: 2, cost: 450, mat: { 磚塊: 20, 石材: 15 }, inp: { 鐵礦石: 3, 木材: 2 }, out: ['鐵', 2], pop: 220 },
   鐵匠鋪: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 20, 石材: 10 }, inp: { 鐵: 1, 木材: 1 }, out: ['工具', 2], pop: 180 },
   玻璃坊: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 20, 石材: 10 }, inp: { 沙子: 3, 木材: 1 }, out: ['玻璃', 2], pop: 200 },
   木桶坊: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 木材: 2 }, out: ['木桶', 3], pop: 240 },
@@ -89,7 +91,7 @@ export const HAUL = { carry: 5, cart: 10, speed: 42, paved: 1.25, days: 3, port:
 // 居住品質：住宅附近要有的設施，以及會吵到住宅的工坊（距離以建築中心計算，單位是格）
 export const COMFORT = {
   needs: [{ k: '水井', from: 60 }, { k: '市場', from: 150 }, { k: '教堂', from: 350 }],
-  noise: { 伐木場: 3.2, 採石場: 4, 黏土坑: 3.5, 磚窯: 3.5, 陶坊: 3, 鐵匠鋪: 3.5, 採沙場: 3.5, 玻璃坊: 3 },
+  noise: { 伐木場: 3.2, 採石場: 4, 黏土坑: 3.5, 磚窯: 3.5, 陶坊: 3, 鐵匠鋪: 3.5, 採沙場: 3.5, 玻璃坊: 3, 礦場: 4, 冶煉廠: 3.5 },
   base: 0.4, each: 0.15, most: 0.3, garden: 0.15, // each：每座工坊扣多少，most：最多扣多少
 };
 // 美化：同一種裝飾對每棟住宅只算一次，合計最多 most。會加在居住品質上，可以超過 100%
@@ -212,7 +214,7 @@ export const WEATHER = {
 // 災害。fire：burn 每天燒毀幾成，douse 每天滅火的進度（沒有設施、水井、消防站、下雨），spread 每天燒到鄰居的機會，most 一場火最多燒幾棟，pay 每棟的救火費，fix 修理費是造價的幾成
 // sick：days 自然痊癒天數，spread 每天傳給附近一棟住宅的機會，range 傳染距離，immune 痊癒後幾天不會再病，pay 每位病人的醫藥費
 export const DISASTER = {
-  fire: { burn: 0.28, douse: { none: 0.08, well: 0.3, station: 2.5, rain: 0.2 }, spread: 0.1, most: 8, pay: 60, fix: 0.5, safe: ['採石場', '黏土坑', '菜園', '麥田', '牧場', '採沙場', '葡萄園', '乳牛場', '獵場'] },
+  fire: { burn: 0.28, douse: { none: 0.08, well: 0.3, station: 2.5, rain: 0.2 }, spread: 0.1, most: 8, pay: 60, fix: 0.5, safe: ['採石場', '黏土坑', '菜園', '麥田', '牧場', '採沙場', '葡萄園', '乳牛場', '獵場', '礦場'] },
   sick: { days: 7, spread: 0.04, range: 4.5, immune: 40, pay: 4 },
   dry: { alone: 0.5, well: 0.85 }, // 乾旱時農田的產量，附近有沒有水井
 };
@@ -280,12 +282,19 @@ export const STARTS = {
   商人: { gold: 700, st: { 鹹魚: 60, 陶器: 25, 木材: 25 }, b: [['木屋', 10, 20], ['木屋', 14, 20], ['漁寮', 14, 25]], ships: 2, text: '一開始就有兩艘船和資金，但木材很少。' },
 };
 export const LANDS = {
-  平原: { text: '整片都是空地，最好規劃。' },
-  湖泊: { lakes: 6, text: '湖泊占去一些土地。漁寮蓋在湖邊產量多 35%，住宅品質多 10%。' },
-  丘陵: { rocks: 11, text: '岩石占去一些土地。採石場和黏土坑蓋在岩石旁，產量多 40%。' },
-  河谷: { lakes: 3, soils: 8, text: '有湖泊，也有沃土。菜園和麥田蓋在沃土上，產量多 40%。' },
+  平原: { text: '空地最多，最好規劃。每種原料地形都有幾處。' },
+  湖泊: { lakes: 6, text: '湖泊占去一些土地。採沙場很好選位置，漁寮蓋在湖邊產量多 35%，住宅品質多 10%。' },
+  丘陵: { rocks: 11, veins: { ore: 5 }, text: '岩石和鐵礦脈很多，占去一些土地，適合採石和煉鐵。' },
+  河谷: { lakes: 3, soils: 8, veins: { clay: 5 }, text: '有湖泊、黏土地和沃土。菜園和麥田蓋在沃土上，產量多 40%。' },
 };
-export const SITE = { 漁寮: ['lake', 0.35, '湖邊'], 採石場: ['rock', 0.4, '岩石旁'], 黏土坑: ['rock', 0.4, '岩石旁'], 菜園: ['soil', 0.4, '沃土上'], 麥田: ['soil', 0.4, '沃土上'], 葡萄園: ['soil', 0.4, '沃土上'], 採沙場: ['lake', 0.35, '湖邊'] };
+// 建築與地形：[地形, 加成, 位置, 一定要有]。一定要有的建築旁邊有兩處地形時才有加成
+export const SITE = {
+  伐木場: ['forest', 0.4, '森林旁', true], 採沙場: ['lake', 0.4, '湖邊', true], 黏土坑: ['clay', 0.4, '黏土地旁', true], 採石場: ['rock', 0.4, '岩石旁', true], 礦場: ['ore', 0.4, '鐵礦脈旁', true],
+  漁寮: ['lake', 0.35, '湖邊'], 菜園: ['soil', 0.4, '沃土上'], 麥田: ['soil', 0.4, '沃土上'], 葡萄園: ['soil', 0.4, '沃土上'],
+};
+export const LAND_NAMES = { forest: '森林', lake: '湖泊', clay: '黏土地', rock: '岩石', ore: '鐵礦脈' };
+/** 每張地圖至少有幾處，不夠時補在空地上 */
+export const VEINS = { forest: 4, clay: 4, rock: 4, lake: 3, ore: 3 };
 export const LAKE_VIEW = 0.1;
 export const MARKETS = { 固定: '每座城鎮的行情都和介紹一樣。', 隨機: '每座城鎮的人口和各種商品的行情都不同，要重新找賺錢的航線。' };
 
@@ -306,5 +315,5 @@ export const SCENES = {
   訂單大王: { icon: 'order', text: '每座城鎮都在等你的貨，訂單多到接不完。船和倉庫要安排好。', days: 130, gold: 1200, pop: 150, lv: 2, ships: 2, order: 0.45, st: { 鹹魚: 120, 蔬菜: 80, 麵包: 60, 衣服: 15, 木材: 120 }, b: [['木屋', 9], ['漁寮', 2], ['菜園', 2], ['麥田', 1], ['磨坊', 1], ['麵包坊', 1], ['伐木場', 1], ['牧場', 1], ['織布坊', 1], ['裁縫鋪', 1], ['水井', 1], ['市場', 1]],
     goals: [{ t: '完成 12 張訂單', ok: s => s.stat.orders >= 12, now: s => `${s.stat.orders} 張` }], ...byDay(80, 105) },
   花園城市: { icon: 'spring', text: '居民有吃有穿，現在他們想要住得更漂亮。用裝飾和石板路改造整座城。', days: 120, gold: 4000, pop: 240, lv: 3, ships: 3, st: { 鹹魚: 200, 蔬菜: 150, 麵包: 150, 衣服: 40, 陶器: 40, 木材: 250, 石材: 120, 磚塊: 60, 工具: 15 }, b: [['木屋', 14], ['漁寮', 2], ['菜園', 1], ['麥田', 1], ['磨坊', 1], ['麵包坊', 1], ['伐木場', 1], ['採石場', 1], ['黏土坑', 1], ['陶坊', 1], ['磚窯', 1], ['牧場', 1], ['織布坊', 1], ['裁縫鋪', 1], ['水井', 2], ['市場', 1], ['消防站', 1], ['診所', 1]],
-    goals: [people(340), { t: '全城居住品質達到 108%', ok: s => s.comfort >= 1.075, now: s => `${Math.round(s.comfort * 100)}%` }], ...byDay(50, 80) },
+    goals: [people(340), { t: '全城居住品質達到 105%', ok: s => s.comfort >= 1.045, now: s => `${Math.round(s.comfort * 100)}%` }], ...byDay(50, 80) },
 };

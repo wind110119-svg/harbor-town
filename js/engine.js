@@ -1,11 +1,12 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, UPKEEP, GRACE, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE, SCENES } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, UPKEEP, GRACE, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, VEINS, LAND_NAMES, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE, SCENES } from './data.js';
 
 import { haul, setup, stock, clear, paidMen, manPay, depots, nearest, boxCap, room } from './haul.js';
 export const names = Object.keys(GOODS);
 
 export const DEFAULTS = { level: '普通', start: '漁村', land: '平原', market: '固定' };
-export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, options = {}) {
+export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, options = {}, salt) {
+  if (options.scene && salt === undefined) return [0, 1, 2, 3, 4].map(i => newGame(seed, options, i)).reduce((a, b) => (b.comfort > a.comfort + 1e-9 ? b : a)); // 劇本：從幾種地形裡選住宅最不受影響的
   const cfg = { ...DEFAULTS, land_seed: seed, ...options }, first = STARTS[cfg.start];
   const s = { v: 1, cfg, day: 0, yr0: 0, sea: 0, cold: 0, road: {}, men: [], crew: {}, lim: {}, cart: 0, gift: 0, nextCrew: 0, gold: first.gold + LEVELS[cfg.level].gold, pop: 20, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0, winters: 0, saved: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
   for (const g of names) s.st[g] = first.st[g] || 0;
@@ -16,6 +17,7 @@ export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, optio
     for (const g in d.sells) q.t[g] = d.sells[g][0] * q.pop / 100 * CITY.stockDays;
   }
   for (let i = 0; i < first.ships; i++) s.ships.push(newShip(i));
+  s.veins = veins(s, cfg.scene ? [] : first.b.map(([k, c, r]) => ({ k, c, r })), salt);
   if (cfg.scene) return setScene(s, SCENES[cfg.scene]);
   for (const [k, c, r] of first.b) place(s, k, c, r, true);
   s.lim = evenLimits(s); setup(s); return s;
@@ -42,9 +44,40 @@ const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
 // ---------- 難度、行情與地形 ----------
 export const level = s => LEVELS[s.cfg.level];
 const mark = (s, c, g) => s.city[c].px?.[g] ?? 1; // 這一局的長期行情
-const lands = {};
-/** 地形由種子決定，不必存進存檔。lake、rock 不能蓋；soil 可以蓋 */
+const lands = {}, merged = new WeakMap();
+/** 這張地圖的全部地形：種子決定的底圖，加上存檔裡的礦脈（s.veins）。soil 可以蓋，其他不能蓋 */
 export function terrain(s) {
+  const base = baseLand(s); if (!s.veins) return base; const id = s.cfg.land + s.cfg.land_seed; let m = merged.get(s.veins); if (m?.id === id) return m;
+  const list = [...base.list, ...s.veins], blocked = new Set(base.blocked); for (const t of s.veins) for (let i = 0; i < t.w; i++) for (let j = 0; j < t.h; j++) blocked.add(`${t.c + i},${t.r + j}`);
+  m = { id, list, blocked }; merged.set(s.veins, m); return m;
+}
+/** 在空地補上森林、黏土地、岩石、湖泊和鐵礦脈。placed 是已經有的建築，不會被蓋掉 */
+function veins(s, placed, salt = 0) {
+  const base = baseLand(s), want = { ...VEINS, ...LANDS[s.cfg.land].veins }, q = { seed: (s.cfg.land_seed * 7 + 3 + salt * 7919) % 2147483646 + 1 }, out = [], taken = new Set(base.blocked); for (let i = 0; i < 5; i++) rnd(q);
+  const fill = (o, t) => { for (let i = 0; i < t.w; i++) for (let j = 0; j < t.h; j++) o.add(`${t.c + i},${t.r + j}`); }, size = b => ({ c: b.c, r: b.r, w: BUILDINGS[b.k].w, h: BUILDINGS[b.k].h }), sheds = placed.map(b => ({ k: b.k, ...size(b) }));
+  const soils = new Set(); for (const b of sheds) fill(taken, b); for (const t of base.list) if (t.k === 'soil') fill(soils, t);
+  const free = (c, r, w, h, o) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const x = c + i, y = r + j; if (x < 0 || y < MAP.top || x >= MAP.cols || y >= MAP.rows || isRoad(x, y) || o.has(`${x},${y}`)) return false; } return true; };
+  const room = t => { const o = new Set(taken); fill(o, t); for (let c = t.c - 4; c <= t.c + t.w + 1; c++) for (let r = t.r - 3; r <= t.r + t.h + 1; r++) if (gap({ c, r, w: 3, h: 2 }, t) <= 1 && free(c, r, 3, 2, o)) return true; return false; };
+  const spots = []; for (let x = 0; x < 4; x++) { for (let y = -1; y < 6; y++) for (const i of [0, 4]) for (const j of [0, 2]) spots.push([x * 7 + i, y * 5 + j, x + ',' + y]); for (const i of [0, 4]) spots.push([x * 7 + i, -8, x + ',-2']); }
+  const add = k => {
+    const w = k === 'lake' ? 4 : 2, same = [...base.list, ...out].filter(t => t.k === k), user = Object.keys(SITE).find(b => SITE[b][0] === k && SITE[b][3]); let best = null, bv = 1e9;
+    for (const [c0, r, id] of spots) {
+      const c = c0 % 7 && w === 4 ? c0 - 2 : c0, t = { k, c, r, w, h: 2, id }, jitter = rnd(q) * 6; if (!free(c, r, w, 2, taken)) continue;
+      const mates = out.filter(o => o.id === id), twin = mates.length === 1 && mates[0].k === k && same.length >= 2 && !same.some((a, i) => same.some((b, j) => i < j && gap(a, b) <= 3)), d = Math.hypot(c + w / 2 - 13, r + 1 - 21);
+      let v = jitter + (twin ? -12 : 9 * mates.length) + 0.8 * sheds.filter(b => gap(b, { c: c0 - c0 % 7, r: r < -6 ? -8 : Math.floor(r / 5) * 5, w: 6, h: 4 }) < 0).length; // 住滿的街區往後排
+      if (!room(t)) v += 40; for (let i = 0; i < w; i++) if (soils.has(`${c + i},${r}`)) v += 3;
+      if (sheds.some(b => b.k === user && gap(b, t) <= 1)) v -= same.some(o => sheds.some(b => b.k === user && gap(b, o) <= 1)) ? 0 : 30; // 靠近已經蓋好的
+      v += !same.length && k !== 'ore' ? Math.abs(d - 9) * (k === 'forest' ? 1 : .5) : k === 'ore' ? Math.max(0, r + 5) * .3 : d * .08;
+      if (d < 6.5) v += 10; // 市中心留給住宅
+      if (v < bv) { bv = v; best = t; }
+    }
+    if (best) { fill(taken, best); out.push(best); }
+  };
+  for (const k of ['forest', 'clay', 'rock', 'lake', 'ore']) for (let n = base.list.filter(t => t.k === k).length; n < want[k]; n++) add(k);
+  return out.map(({ id, ...t }) => t);
+}
+/** 由種子決定的底圖。lake、rock 不能蓋；soil 可以蓋 */
+function baseLand(s) {
   const { land, land_seed } = s.cfg, id = land + land_seed; if (lands[id]) return lands[id];
   const d = LANDS[land], q = { seed: land_seed % 2147483646 + 1 }, list = [], blocked = new Set(); for (let i = 0; i < 9; i++) rnd(q);
   const blocks = []; for (let x = 0; x < 4; x++) for (let y = 0; y < 6; y++) if (!(y >= 4 && (x === 1 || x === 2))) blocks.push([x * 7, y * 5]); // 起始建築附近留空
@@ -56,9 +89,15 @@ export function terrain(s) {
   return lands[id] = { list, blocked };
 }
 const gap = (a, b) => Math.max(a.c - b.c - b.w, b.c - a.c - a.w, a.r - b.r - b.h, b.r - a.r - a.h);
+/** 旁邊一格內有幾處這種地形 */
+export const touching = (s, b, k) => { const d = BUILDINGS[b.k], q = { c: b.c, r: b.r, w: d.w, h: d.h }; return terrain(s).list.filter(t => t.k === k && gap(q, t) <= 1).length; };
+/** 原料建築旁邊一定要有對應的地形 */
+export const sited = (s, k, c, r) => !SITE[k]?.[3] || touching(s, { k, c, r }, SITE[k][0]) > 0;
+/** 這座建築會不會占掉原料地形旁邊的位置，會的話傳回地形 */
+export const blocksVein = (s, b) => { const d = BUILDINGS[b.k], q = { c: b.c, r: b.r, w: d.w, h: d.h }; return b.k === '漁寮' ? null : terrain(s).list.find(t => LAND_NAMES[t.k] && t.k !== 'lake' && gap(q, t) <= 1)?.k; };
 const nearLand = (s, b, k) => { const d = BUILDINGS[b.k], q = { c: b.c, r: b.r, w: d.w, h: d.h }; return terrain(s).list.some(t => t.k === k && (k === 'soil' ? b.c >= t.c && b.c + d.w <= t.c + t.w && b.r >= t.r && b.r + d.h <= t.r + t.h : gap(q, t) <= 1)); };
 /** 這個位置的地形加成，例如 0.35 */
-export const siteBonus = (s, b) => (SITE[b.k] && nearLand(s, b, SITE[b.k][0]) ? SITE[b.k][1] : 0);
+export const siteBonus = (s, b) => { const q = SITE[b.k]; return q && (q[3] ? touching(s, b, q[0]) > 1 : nearLand(s, b, q[0])) ? q[1] : 0; };
 
 // ---------- 四季與天氣 ----------
 const past = s => Math.max(0, s.day - s.yr0) + 1e-9;
@@ -233,13 +272,14 @@ export function findSpot(s, k, c0, r0) {
   const o = occupied(s), d = BUILDINGS[k]; let best = null, bd = 1e9, extra = null;
   const homes = s.b.filter(b => BUILDINGS[b.k].house), R = COMFORT.noise[k];
   if (d.house) extra = (c, r) => 12 * (1 - homeComfort(s, { k, c, r }).v); // 住宅選品質好的地方
-  else if (R) extra = (c, r) => 4 * homes.filter(b => dist(b, { k, c, r }) <= R).length; // 工坊避開住宅
+  else if (R) extra = (c, r) => (SITE[k]?.[3] ? 7 : 4) * homes.filter(b => dist(b, { k, c, r }) <= R).length; // 工坊避開住宅
   else if (d.serve || d.garden || d.deco) { const range = d.serve || d.garden || d.range, left = homes.filter(h => !s.b.some(b => b.k === k && dist(b, h) <= range)); extra = (c, r) => -5 * left.filter(b => dist(b, { k, c, r }) <= range).length; } // 設施盡量涵蓋還沒有的住宅
   if (d.out) { const D = depots(s), e = extra || (() => 0); extra = (c, r) => e(c, r) + 0.35 * Math.min(...D.map(q => Math.abs((q.port ? 14 : q.c + 1) - c - d.w / 2) + Math.abs((q.port ? 29 : q.r + 1) - r - d.h / 2))); } // 工坊靠近倉庫
   if (d.depot) { const a = s.b.filter(b => BUILDINGS[b.k].out).map(b => [b, nearest(s, b).len]); extra = (c, r) => -0.35 * a.reduce((n, [b, len]) => n + Math.max(0, len - 1.3 * dist(b, { k, c, r }) - 1), 0); } // 小倉庫蓋在省最多路的地方
   if (SITE[k] && !extra) { extra = (c, r) => (siteBonus(s, { k, c, r }) ? -6 : 0); } else if (SITE[k]) { const e = extra; extra = (c, r) => e(c, r) - (siteBonus(s, { k, c, r }) ? 6 : 0); } // 優先用有加成的地形
+  if (!SITE[k]?.[3]) { const near = terrain(s).list.filter(t => LAND_NAMES[t.k] && !(k === '漁寮' && t.k === 'lake')), e = extra || (() => 0); extra = (c, r) => e(c, r) + 25 * near.some(t => gap({ c, r, w: d.w, h: d.h }, t) <= 1); } // 把地形旁邊留給原料建築
   for (let r = MAP.top; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) {
-    if (!fits(s, k, c, r, o)) continue;
+    if (!fits(s, k, c, r, o) || !sited(s, k, c, r)) continue;
     const br = (r + 50) % 5 % 2, bc = (c % 7) % 2 && d.w % 2 === 0;
     let q = Math.hypot(c + d.w / 2 - c0, r + d.h / 2 - r0) + (br ? 3 : 0) + (bc ? 2 : 0);
     if (extra) q += extra(c, r);
@@ -251,7 +291,7 @@ export const isGift = (s, k) => k === '小倉庫' && s.gift > 0;
 export const unlocked = (s, k) => isGift(s, k) || s.pop >= BUILDINGS[k].pop - 0.5 || count(s, k) > 0;
 export function place(s, k, c, r, free) {
   const d = BUILDINGS[k];
-  if (!fits(s, k, c, r) || (d.mark && has(s, k))) return false;
+  if (!fits(s, k, c, r) || !sited(s, k, c, r) || (d.mark && has(s, k))) return false;
   if (isGift(s, k)) s.gift--; else if (!free) { if (d.upgradeOf || !unlocked(s, k) || !canPay(s, d.cost, d.mat)) return false; pay(s, d.cost, d.mat); }
   const b = { id: s.nid++, k, c, r }; if (d.out) stock(b, 0); if (d.depot) s.nextCrew = 0; s.b.push(b); s.comfort = comfort(s); return true;
 }
@@ -511,7 +551,7 @@ function goals(s, ev) {
 }
 
 // ---------- 時間前進 ----------
-const ORDER = ['採沙場', '獵場', '乳牛場', '葡萄園', '漁寮', '菜園', '麥田', '伐木場', '牧場', '黏土坑', '採石場', '織布坊', '裁縫鋪', '磨坊', '麵包坊', '木桶坊', '啤酒坊', '磚窯', '陶坊', '鐵匠鋪', '玻璃坊', '乳酪坊', '酒莊', '蠟燭坊', '藥坊', '鞋鋪', '燈匠鋪', '家具坊'];
+const ORDER = ['礦場', '採沙場', '獵場', '乳牛場', '葡萄園', '漁寮', '菜園', '麥田', '伐木場', '牧場', '黏土坑', '採石場', '織布坊', '裁縫鋪', '磨坊', '麵包坊', '木桶坊', '啤酒坊', '磚窯', '陶坊', '冶煉廠', '鐵匠鋪', '玻璃坊', '乳酪坊', '酒莊', '蠟燭坊', '藥坊', '鞋鋪', '燈匠鋪', '家具坊'];
 export function step(s, dt) {
   const ev = [], e = efficiency(s); s.day += dt;
   const by = {}; for (const b of s.b) (by[b.k] ??= []).push(b);
@@ -575,6 +615,10 @@ export function load(o) {
   if (!PORTS[s.lv] || s.b.some(b => !BUILDINGS[b.k])) return null;
   if (s.ships.some(h => h.k && !SHIPS[h.k])) return null;
   s.ships = s.ships.map((h, i) => ({ ...newShip(i), ...h }));
+  if (!Array.isArray(o.veins)) { // 1.6 以前沒有礦脈：補在空地上，已經蓋好的原料建築保留原本的產量
+    s.veins = null; for (const b of s.b) if (SITE[b.k]) b.site ??= SITE[b.k][3] ? (['採沙場', '採石場', '黏土坑'].includes(b.k) && touching(s, b, SITE[b.k][0] === 'clay' ? 'rock' : SITE[b.k][0]) ? SITE[b.k][1] : 0) : siteBonus(s, b);
+    s.veins = veins(s, s.b); s.news = 3;
+  }
   s.comfort = comfort(s); if (!Array.isArray(o.men)) { setup(s); s.gift = 2; } // 還沒有搬運的舊存檔：門口放滿原料，送兩座小倉庫
   for (const g of names) if (!(s.st[g] >= 0)) s.st[g] = 0;
   if (!o.lim) { s.gift = Math.max(s.gift, Math.ceil((used(s) * 1.05 - cap(s)) / BUILDINGS.小倉庫.room)); } // 還沒有總容量的舊存檔：不夠放就送小倉庫
@@ -584,6 +628,7 @@ export function load(o) {
     for (const b of s.b) if (b.inb && BUILDINGS[b.k].out) { const old = b.inb; b.inb = Object.fromEntries(Object.entries(BUILDINGS[b.k].inp || {}).map(([g, n]) => [g, old[g] ?? n * 3])); }
     if (o.lim && late.length) { const free = spare(s) + late.reduce((n, g) => n + (s.lim[g] || 0), 0); if (free >= 0 && Object.keys(GOODS).every(g => late.includes(g) || s.lim[g] >= 0)) for (const g of late) s.lim[g] = Math.floor(free / late.length); }
   }
+  if (o.lim && late.length === 1 && late[0] === '鐵礦石') { const x = Math.floor(cap(s) / names.length), free = Math.min(x, Math.max(0, spare(s))), take = Math.min(x - free, Math.floor(s.lim.鐵 / 2)); s.lim.鐵 -= take; s.lim.鐵礦石 = free + take; } // 先用未分配的容量，不夠再和鐵平分
   if (!o.lim || names.some(g => !(s.lim[g] >= 0)) || spare(s) < 0) { s.lim = {}; keepLimits(s); s.news ||= 1; } // 上限加起來還不等於總容量的舊存檔
   return s;
 }

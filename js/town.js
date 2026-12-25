@@ -1,9 +1,9 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
-import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS, HAUL } from './data.js';
+import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS, HAUL, SITE } from './data.js';
 import { T, I, building, isShed, snowcap, ruin, slab, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
 import { Folk, route } from './folk.js';
 import { PORT, hasCart } from './haul.js';
-import { ROADS, burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
+import { ROADS, burnable, occupied, isRoad, fits, sited, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
 const TOP = 480 - MAP.top * T; // 地圖北邊多畫的樹林，讓最上面的建築可以拉到資訊列下方
@@ -171,7 +171,10 @@ export class Town {
     if (this.ghost) {
       const G = this.ghost, D = BUILDINGS[G.k]; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.4)';
       for (let r = Math.max(MAP.top, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r) && !this.blocked?.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
-      const ok = fits(s, G.k, G.c, G.r, occ), x = G.c * T, y = G.r * T; g.fillStyle = ok ? 'rgba(190,255,140,.85)' : 'rgba(226,87,76,.75)'; g.fillRect(x - 3, y - 3, D.w * T + 6, D.h * T + 6);
+      if (SITE[G.k]) for (const t of terrain(s).list) if (t.k === SITE[G.k][0]) { // 適合的地形會發亮
+        const p = 4 + Math.sin(now / 260) * 2; g.strokeStyle = '#fff'; g.lineWidth = 7; g.strokeRect(t.c * T - p, t.r * T - p, t.w * T + 2 * p, t.h * T + 2 * p); g.strokeStyle = '#f2a516'; g.lineWidth = 4; g.strokeRect(t.c * T - p, t.r * T - p, t.w * T + 2 * p, t.h * T + 2 * p);
+      }
+      const ok = fits(s, G.k, G.c, G.r, occ) && sited(s, G.k, G.c, G.r), x = G.c * T, y = G.r * T; g.fillStyle = ok ? 'rgba(190,255,140,.85)' : 'rgba(226,87,76,.75)'; g.fillRect(x - 3, y - 3, D.w * T + 6, D.h * T + 6);
       const range = D.serve || D.garden || D.range || COMFORT.noise[G.k], loud = !!COMFORT.noise[G.k];
       if (range) { // 影響範圍
         g.fillStyle = loud ? 'rgba(194,58,34,.16)' : 'rgba(255,255,255,.28)'; g.strokeStyle = loud ? '#c23a22' : '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x + D.w * T / 2, y + D.h * T / 2, range * T, 0, 7); g.fill(); g.stroke();

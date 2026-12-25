@@ -36,7 +36,7 @@ export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, op
     for (const k in BUILDINGS) {
       const b = BUILDINGS[k]; if (!b.out || !E.unlocked(s, k)) continue; let d = demand(b.out[0]);
       if (k === '伐木場') d = Math.max(d, s.pop > 300 ? 7 : 3); if (k === '磚窯' || k === '採石場') d = Math.max(d, s.pop > 300 ? 3 : 1); if (k === '鐵匠鋪') d = Math.max(d, .5);
-      if (E.count(s, k) * b.out[1] * .97 < d && (free >= 4 || (free > -30 && s.miss.length && s.gold > 2000))) { todo = k; break; }
+      if (E.count(s, k) * b.out[1] * .97 < d && (free >= 4 || (free > -30 && s.miss.length && s.gold > 2000)) && E.findSpot(s, k, 13, 20)) { todo = k; break; }
     }
     const put = k => { const p = E.findSpot(s, k, 13, 20); return p && E.place(s, k, p.c, p.r); };
     if (todo) put(todo); // 人手不足但缺貨時也照蓋，和玩家一樣
