@@ -75,3 +75,9 @@ test('地形固定由種子決定，不能蓋在湖上；湖邊漁寮有加成�
   const s = E.newGame(42, { land: '湖泊' }), t = E.terrain(s); assert.equal(t.list.length, 6); const l = t.list[0]; assert.equal(E.fits(s, '水井', l.c, l.r), false); assert.equal(E.siteBonus(s, { k: '漁寮', c: l.c + 4, r: l.r }) || E.siteBonus(s, { k: '漁寮', c: l.c - 2, r: l.r }), .35);
   const q = E.load(JSON.parse(JSON.stringify(s))); assert.deepEqual(E.terrain(q).list, t.list); assert.equal(E.load({ ...s, cfg: { land: '月球' } }), null);
 });
+test('冬天農田停產、衣服用得更多；春天恢復；食物充足就算安穩過冬', () => {
+  const s = E.newGame(5); s.nextEv = s.nextOrd = 9999; s.ch = 9; s.pop = 40; E.place(s, '菜園', 7, 20, true); const wage = E.wages(s); s.day = 44.9; s.sea = 2; assert.equal(E.season(s).name, '秋'); assert.ok(E.rates(s).make.蔬菜 > 4 * 1.2);
+  fill(s); const rich = E.wantRate(s, '鐵岬', '衣服'); const ev = run(s, .4); assert.ok(ev.some(e => e.e === 'season' && e.i === 3)); assert.equal(E.rates(s).make.蔬菜, 0); assert.ok(E.wages(s) < wage); assert.ok(E.wantRate(s, '鐵岬', '衣服') > rich); assert.equal(E.useRate(s, '衣服'), 2);
+  for (let i = 0; i < 15; i++) { fill(s); run(s, 1); } assert.equal(E.season(s).name, '春'); assert.ok(E.rates(s).make.蔬菜 > 0); assert.equal(s.stat.winters, 1);
+});
+test('沒有四季的舊存檔從春天開始', () => { const s = JSON.parse(JSON.stringify(play({ days: 50 }).s)); delete s.yr0; delete s.sea; delete s.cold; const t = E.load(s); assert.equal(E.season(t).name, '春'); assert.ok(E.seasonDay(t) < .01); });

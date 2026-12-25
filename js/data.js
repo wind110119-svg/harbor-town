@@ -149,6 +149,24 @@ export const CHAPTERS = [
   ] },
 ];
 
+// ---------- 四季與天氣 ----------
+// 一年四季，每季 days 天。farm：農田產量；use：居民消耗的倍率；price：各地行情的倍率；sky：天氣出現的機會
+export const YEAR = { days: 15, farms: ['菜園', '麥田'] };
+export const SEASONS = [
+  { name: '春', icon: 'spring', farm: 1, use: {}, price: { 木材: 1.15, 石材: 1.1, 磚塊: 1.15, 工具: 1.2 }, sky: { clear: 5, rain: 4 }, text: '農田正常生產。各地開始蓋房子，建材和工具漲價。' },
+  { name: '夏', icon: 'sun', farm: 1.2, use: { 啤酒: 1.5 }, price: { 啤酒: 1.3, 葡萄酒: 1.2, 衣服: 0.85, 羊毛: 0.85 }, sky: { clear: 5, heat: 3, rain: 2 }, text: '農田產量增加 20%。居民喝更多啤酒，啤酒和葡萄酒漲價。' },
+  { name: '秋', icon: 'autumn', farm: 1.6, use: {}, price: { 蔬菜: 0.75, 小麥: 0.7, 麵包: 0.9, 衣服: 1.15 }, sky: { clear: 5, rain: 2, fog: 2 }, text: '農田產量增加 60%，蔬菜和小麥便宜。冬天農田會停產，要趁現在存糧。' },
+  { name: '冬', icon: 'snow', farm: 0, use: { 衣服: 2 }, price: { 蔬菜: 1.4, 小麥: 1.35, 麵包: 1.2, 衣服: 1.35, 羊毛: 1.2, 布料: 1.2 }, sky: { clear: 3, snow: 5, fog: 1 }, text: '菜園和麥田停產，也不用付薪資。衣服的消耗加倍，食物和衣服漲價。' },
+];
+// rate：天氣對產量的影響
+export const WEATHER = {
+  clear: { name: '晴天', icon: 'sun', rate: {}, text: '產量正常。' },
+  rain: { name: '下雨', icon: 'storm', rate: { 菜園: 1.2, 麥田: 1.2 }, text: '農田產量增加 20%。' },
+  heat: { name: '炎熱', icon: 'sun', rate: { 菜園: 0.85, 麥田: 0.85 }, text: '農田產量減少 15%。' },
+  fog: { name: '起霧', icon: 'fog', rate: { 漁寮: 0.8 }, text: '漁寮產量減少 20%。' },
+  snow: { name: '下雪', icon: 'snow', rate: { 伐木場: 0.8 }, text: '伐木場產量減少 20%。' },
+};
+
 // 隨機事件。days：持續天數；pop：人口達到多少才會發生；w：出現機會；good：對玩家有利
 export const EVENTS = {
   storm: { name: '暴風雨', icon: 'storm', days: 4, pop: 40, w: 3, text: '船的速度減半，漁寮產量減半。' },
@@ -189,6 +207,8 @@ export const ACHIEVEMENTS = [
   { id: 'pirate', t: '海盜剋星', d: '用武裝船趕走 3 次海盜', ok: s => s.stat.chased >= 3 },
   { id: 'fleet', t: '王牌船隊', d: '五艘船的船長都升到 4 級', ok: s => s.ships.length >= 5 && s.ships.every(h => h.xp >= CAPTAIN_DAYS[3]) },
   { id: 'cozy', t: '宜居城市', d: '800 人以上，居住品質 95%', ok: s => s.pop >= 800 && s.comfort >= 0.95 },
+  { id: 'winter1', t: '安穩過冬', d: '一整個冬天都沒有缺過食物和衣服', ok: s => s.stat.winters >= 1 },
+  { id: 'winter5', t: '不怕寒冬', d: '累計五個冬天都沒有缺過食物和衣服', ok: s => s.stat.winters >= 5 },
   { id: 'mark1', t: '第一座地標', d: '蓋一座特殊建築', ok: s => MARKS.some(k => has(s, k)) },
   { id: 'mark6', t: '地標收藏家', d: '六座特殊建築都蓋好', ok: s => MARKS.every(k => has(s, k)) },
 ];

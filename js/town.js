@@ -1,7 +1,7 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
 import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS } from './data.js';
-import { T, I, building, isShed, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
-import { occupied, isRoad, fits, efficiency, homeComfort, dist, terrain, NEEDS_BY_NAME } from './engine.js';
+import { T, I, building, isShed, snowcap, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
+import { occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
 export const BOX = { x: -110, y: -110, w: W + 220, h: H + 440 };
@@ -42,7 +42,9 @@ export class Town {
     for (const k in BUILDINGS) { const b = BUILDINGS[k], n = b.house ? 6 : 1; for (let v = 0; v < n; v++) add(k + v, building(k, b.w, b.h, v), b.w * T + 8, b.h * T + 8, 3); }
     for (const g in GOODS) { add('b_' + g, badge(GOODS[g].icon), 28, 28, 3); add('x_' + g, badge(GOODS[g].icon, '#ff9a7a'), 28, 28, 3); }
     add('off', badge('pause', '#5b7282'), 28, 28, 3); add('full', badge('box', '#5b7282'), 28, 28, 3);
-    for (let i = 0; i < 4; i++) add('t' + i, tree(18, 18, .75 + i * .13, i !== 1), 42, 42, 3);
+    for (let q = 0; q < 4; q++) for (let i = 0; i < 4; i++) add('t' + i + q, tree(18, 18, .75 + i * .13, i !== 1, q === 3 || i === 1 || (q === 2 && i === 3) || (q === 0 && i === 2) ? LEAVES[q] : null), 42, 42, 3);
+    for (const k in BUILDINGS) { const { w, h } = BUILDINGS[k]; if (!this.sp['snow' + w + h]) { this.sp['snow' + w + h] = 1; add('snow' + w + h, snowcap(w, h), w * T, h * T, 2); } }
+    add('winter', badge('snow', '#e3f1f7'), 28, 28, 3);
     for (let i = 0; i < 5; i++) for (const k in SHIPS) add('s' + i + k, fleet(k, SHIP_COL[i]), 60, 90, 3, -30, -45);
     for (let i = 1; i < 5; i++) add('h' + i, harbour(i), 48 * i + 10, 50, 3);
     await Promise.all(j); this.dirty = true;
@@ -80,9 +82,12 @@ export class Town {
     const x0 = v.x - this.w / 2 / v.z - 60, x1 = v.x + this.w / 2 / v.z + 60, y0 = v.y - this.h / 2 / v.z - 60, y1 = v.y + this.h / 2 / v.z + 60;
     const seen = (x, y) => x > x0 - 60 && x < x1 && y > y0 - 60 && y < y1, put = (n, x, y, w, h) => { const q = sp[n]; g.drawImage(q.c, x, y, w || q.w, h || q.h); };
     g.imageSmoothingQuality = 'high'; put('ground', BOX.x, BOX.y);
+    const sea = seasonIndex(s), day = seasonDay(s), sky = weather(s), fresh = Math.min(1, day), snowy = sea === 3 ? fresh : sea === 0 && s.day - s.yr0 > 1 ? 1 - fresh : 0;
+    const wash = (c, k) => { if (k > 0) { g.globalAlpha = k; g.fillStyle = c; g.fillRect(BOX.x, BOX.y, BOX.w, H + 14 - BOX.y); g.globalAlpha = 1; } };
+    wash('#d9902f', sea === 2 ? .3 * fresh : sea === 3 ? .3 * (1 - fresh) : 0); wash('#f4f9fb', .66 * snowy); wash('#ffd75e', sea === 1 ? .1 * fresh : 0);
     for (const l of this.lands || []) if (l.px + l.w > x0 && l.px < x1 && l.py + l.h > y0 && l.py < y1) g.drawImage(l.c, l.px, l.py, l.w, l.h);
     const occ = occupied(s);
-    for (const t of this.trees) if (seen(t.x, t.y) && !occ.has(t.c + ',' + t.r) && !this.blocked?.has(t.c + ',' + t.r)) { if (this.ghost) g.globalAlpha = .45; put('t' + t.k, t.x - 18, t.y - 18); g.globalAlpha = 1; }
+    for (const t of this.trees) if (seen(t.x, t.y) && !occ.has(t.c + ',' + t.r) && !this.blocked?.has(t.c + ',' + t.r)) { if (this.ghost) g.globalAlpha = .45; put('t' + t.k + sea, t.x - 18, t.y - 18); g.globalAlpha = 1; }
     const lvS = sp['h' + s.lv]; g.drawImage(lvS.c, DOCK_X + 24, H + 4, lvS.w * .86, lvS.h * .86);
     // 行人
     const n = Math.min(this.men.length, Math.ceil(s.pop / 9));
@@ -90,6 +95,7 @@ export class Town {
     const run = efficiency(s);
     for (const b of s.b) {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; put(b.k + (D.house ? b.id % 6 : 0), x, y);
+      if (snowy && !D.garden) { g.globalAlpha = snowy * (D.out && !isShed(b.k) ? .9 : .75); put('snow' + D.w + D.h, x, y); g.globalAlpha = 1; }
       if (this.sel === b.id) { g.strokeStyle = '#ffcf4a'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, D.w * T - 3, D.h * T - 3); }
     }
     for (const b of s.b) {
@@ -101,7 +107,7 @@ export class Town {
     }
     for (const b of s.b) {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!D.out || !seen(x, y)) continue;
-      const n = b.off ? 'off' : b.stop === 'full' ? 'full' : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
+      const n = b.off ? 'off' : b.stop === 'winter' ? 'winter' : b.stop === 'full' ? 'full' : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
     }
     if (this.layer) { // 居住品質圖層
       for (const b of s.b) if (BUILDINGS[b.k].house) { const q = homeComfort(s, b).v, x = b.c * T + 4, y = b.r * T + 14; g.fillStyle = q >= .8 ? '#2b7d3c' : q >= .55 ? '#b87a0c' : '#c23a22'; g.beginPath(); g.roundRect ? g.roundRect(x, y, 44, 24, 9) : g.rect(x, y, 44, 24); g.fill(); g.fillStyle = '#fff'; g.font = '15px Huninn, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(q * 100) + '%', x + 22, y + 13); }
@@ -109,9 +115,15 @@ export class Town {
     const lack = this.layer ? [] : s.miss.filter(m => NEEDS_BY_NAME[m].basic); // 居民頭上顯示缺少的東西
     if (lack.length) s.b.forEach((b, i) => { if (BUILDINGS[b.k].house && i % 3 === 0) put('x_' + lack[i % lack.length], b.c * T + 13, b.r * T + 6 + Math.sin(now / 300 + i) * 2); });
     s.ships.forEach((h, i) => { const p = this.shipPos(h, i, days(h)); if (!p) return; const q = sp['s' + i + h.k]; g.save(); g.globalAlpha = p[3]; g.translate(p[0], p[1] + Math.sin(now / 700 + i) * 1.2); g.rotate(p[2] * Math.PI / 180); g.drawImage(q.c, -30, -45, 60, 90); g.restore(); });
-    if (s.ev.some(e => e.k === 'storm')) { // 暴風雨
-      g.fillStyle = 'rgba(23,50,74,.28)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(220,238,248,.55)'; g.lineWidth = 1.3; g.beginPath();
-      for (let i = 0; i < 110; i++) { const w = x1 - x0, h = y1 - y0, x = x0 + hash(i, 7) * w, y = y0 + (hash(i, 8) * h + this.clock * 420) % h; g.moveTo(x, y); g.lineTo(x - 4, y + 15); } g.stroke();
+    if (sky === 'snow') { // 下雪
+      g.fillStyle = 'rgba(255,255,255,.9)'; const w = x1 - x0, h = y1 - y0; g.beginPath();
+      for (let i = 0; i < 120; i++) { const x = x0 + (hash(i, 7) * w + Math.sin(this.clock * .8 + i) * 12 + w) % w, y = y0 + (hash(i, 8) * h + this.clock * (26 + hash(i, 9) * 30)) % h, r = 1.1 + hash(i, 3) * 1.5; g.moveTo(x + r, y); g.arc(x, y, r, 0, 7); } g.fill();
+    } else if (sky === 'fog') { // 起霧
+      g.fillStyle = 'rgba(235,242,245,.3)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.fillStyle = 'rgba(255,255,255,.26)';
+      for (let i = 0; i < 9; i++) { const w = x1 - x0 + 400, x = x0 - 200 + (hash(i, 7) * w + this.clock * (6 + i)) % w, y = y0 + hash(i, 8) * (y1 - y0); g.beginPath(); g.ellipse(x, y, 150, 34, 0, 0, 7); g.fill(); }
+    } else if (sky === 'rain') { // 下雨和暴風雨
+      const big = s.ev.some(e => e.k === 'storm'); g.fillStyle = big ? 'rgba(23,50,74,.28)' : 'rgba(23,50,74,.12)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(220,238,248,.55)'; g.lineWidth = 1.3; g.beginPath();
+      for (let i = 0; i < (big ? 110 : 55); i++) { const w = x1 - x0, h = y1 - y0, x = x0 + hash(i, 7) * w, y = y0 + (hash(i, 8) * h + this.clock * 420) % h; g.moveTo(x, y); g.lineTo(x - 4, y + 15); } g.stroke();
     }
     if (s.ev.some(e => e.k === 'feast')) { // 節慶：沿著中央道路掛彩旗
       for (let c = 7; c < 20; c++) for (const r of [14, 19]) { const x = c * T + 13, y = r * T + 4; if (!seen(x, y)) continue; g.fillStyle = COLORS[(c + r) % 5]; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x + 6, y); g.lineTo(x, y + 9 + Math.sin(now / 250 + c) * 1.5); g.fill(); }

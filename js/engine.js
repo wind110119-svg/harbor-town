@@ -1,12 +1,12 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER } from './data.js';
 
 export const names = Object.keys(GOODS);
 
 export const DEFAULTS = { level: '普通', start: '漁村', land: '平原', market: '固定' };
 export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, options = {}) {
   const cfg = { ...DEFAULTS, land_seed: seed, ...options }, first = STARTS[cfg.start];
-  const s = { v: 1, cfg, day: 0, gold: first.gold + LEVELS[cfg.level].gold, pop: 20, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
+  const s = { v: 1, cfg, day: 0, yr0: 0, sea: 0, cold: 0, gold: first.gold + LEVELS[cfg.level].gold, pop: 20, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0, winters: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
   for (const g of names) s.st[g] = first.st[g] || 0;
   for (const c in CITIES) {
     const d = CITIES[c], q = s.city[c] = { pop: d.pop, s: {}, t: {}, share: 0.5, px: {} };
@@ -46,10 +46,30 @@ const nearLand = (s, b, k) => { const d = BUILDINGS[b.k], q = { c: b.c, r: b.r, 
 /** 這個位置的地形加成，例如 0.35 */
 export const siteBonus = (s, b) => (SITE[b.k] && nearLand(s, b, SITE[b.k][0]) ? SITE[b.k][1] : 0);
 
+// ---------- 四季與天氣 ----------
+const past = s => Math.max(0, s.day - s.yr0) + 1e-9;
+export const seasonIndex = s => Math.floor(past(s) / YEAR.days) % 4;
+export const season = s => SEASONS[seasonIndex(s)];
+export const isWinter = s => seasonIndex(s) === 3;
+/** 這一季已經過了幾天、還剩幾天 */
+export const seasonDay = s => past(s) % YEAR.days;
+export const year = s => Math.floor(past(s) / YEAR.days / 4) + 1;
+/** 天氣每兩天換一次，由種子和日期決定，不必存檔 */
+export function weather(s) {
+  if (active(s, 'storm')) return isWinter(s) ? 'snow' : 'rain'; if (active(s, 'drought') && !isWinter(s)) return 'heat';
+  const n = Math.floor(past(s) / 2); if (!n) return 'clear'; const q = { seed: (s.cfg.land_seed % 100003) * 17 + n * 7919 + 1 }; rnd(q); rnd(q);
+  const sky = season(s).sky; let x = rnd(q) * sum(sky); return Object.keys(sky).find(k => (x -= sky[k]) < 0) || 'clear';
+}
+/** 冬天休耕的農田：不生產，也不用工人和薪資 */
+export const resting = (s, b) => isWinter(s) && YEAR.farms.includes(b.k);
+const fashion = (s, g) => season(s).price[g] || 1; // 季節行情
+/** 冬天結束前還要靠存糧過幾天；春夏是 0 */
+export const winterStock = s => { const i = seasonIndex(s), left = YEAR.days - seasonDay(s); return i === 3 ? left : i === 2 ? YEAR.days : 0; };
+
 // ---------- 事件的影響 ----------
 export const active = (s, k) => s.ev.some(e => e.k === k);
-const makeRate = (s, b) => { const k = b.k, farm = k === '菜園' || k === '麥田'; return (1 + (b.site ??= siteBonus(s, b))) * (farm && active(s, 'harvest') ? 1.6 : farm && active(s, 'drought') ? 0.5 : k === '漁寮' && active(s, 'storm') ? 0.5 : 1); };
-export const useRate = (s, g) => ((g === '麵包' || g === '啤酒') && active(s, 'feast') ? 2 : 1);
+const makeRate = (s, b) => { const k = b.k, farm = YEAR.farms.includes(k); return (1 + (b.site ??= siteBonus(s, b))) * (farm ? season(s).farm : 1) * (WEATHER[weather(s)].rate[k] || 1) * (farm && active(s, 'harvest') ? 1.6 : farm && active(s, 'drought') ? 0.5 : k === '漁寮' && active(s, 'storm') ? 0.5 : 1); };
+export const useRate = (s, g) => ((g === '麵包' || g === '啤酒') && active(s, 'feast') ? 2 : 1) * (season(s).use[g] || 1);
 const cityEvent = (s, c, g, k) => s.ev.some(e => e.k === k && e.c === c && e.g === g);
 export const has = (s, k) => s.b.some(b => b.k === k);
 export const growRate = s => (active(s, 'plague') ? 0 : active(s, 'feast') ? 2 : 1) * (has(s, '大教堂') ? 1.4 : 1) * (0.6 + 0.6 * s.comfort) * level(s).grow;
@@ -82,12 +102,12 @@ export const pirateRisk = (s, c, h) => (s.pop < PIRATES.pop ? 0 : Math.min(0.9, 
 export const escortCost = c => PIRATES.escort[0] + PIRATES.escort[1] * CITIES[c].days;
 export const count = (s, k) => s.b.reduce((n, b) => n + (b.k === k), 0);
 export const housing = s => Math.min(MAX_POP, s.b.reduce((n, b) => n + (BUILDINGS[b.k].house || 0), 0));
-export const jobs = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off ? WORKERS : 0), 0);
+export const jobs = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off && !resting(s, b) ? WORKERS : 0), 0);
 const staff = s => POP.workers * (active(s, 'plague') && !has(s, '醫院') ? 0.75 : 1);
 export const workers = s => Math.floor(s.pop * staff(s));
 export const efficiency = s => Math.min(1, s.pop * staff(s) / Math.max(1, jobs(s)));
 export const taxes = s => POP.tax * s.pop * mood(s) * 1.1 * (has(s, '大教堂') ? 1.25 : 1);
-export const wages = s => level(s).wage * s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off ? POP.upkeep[s.lv] : 0), 0);
+export const wages = s => level(s).wage * s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off && !resting(s, b) ? POP.upkeep[s.lv] : 0), 0);
 export const activeNeeds = s => NEEDS.filter(n => s.pop >= n.from);
 
 /** 理論上的每天產量與消耗，給畫面顯示用 */
@@ -96,7 +116,7 @@ export function rates(s) {
   for (const g of names) make[g] = use[g] = 0;
   for (const b of s.b) {
     const d = BUILDINGS[b.k];
-    if (!d.out || b.off) continue;
+    if (!d.out || b.off || resting(s, b)) continue;
     const r = b.stop && b.stop !== 'full' ? 0 : e;
     make[d.out[0]] += d.out[1] * r * makeRate(s, b);
     for (const g in d.inp) use[g] += d.inp[g] * r;
@@ -185,18 +205,18 @@ const wantCap = (s, c, g) => CITIES[c].wants[g][0] * s.city[c].pop / 100 * CITY.
 const sellCap = (s, c, g) => CITIES[c].sells[g][0] * s.city[c].pop / 100 * CITY.stockDays;
 /** 城市收購 n 件的總價。庫存越多，出價越低 */
 export function sellValue(s, c, g, n) {
-  const base = CITIES[c].wants[g][1] * mark(s, c, g), m = wantCap(s, c, g); let q = s.city[c].s[g], v = 0;
+  const base = CITIES[c].wants[g][1] * mark(s, c, g) * fashion(s, g), m = wantCap(s, c, g); let q = s.city[c].s[g], v = 0;
   for (let i = 0; i < n; i++, q++) v += base * PRICE.want(q / m);
   return v * (cityEvent(s, c, g, 'boom') ? 1.5 : 1) * (has(s, '交易所') ? 1.08 : 1) * level(s).sell;
 }
 export function buyCost(s, c, g, n) {
-  const base = CITIES[c].sells[g][1] * mark(s, c, g), m = sellCap(s, c, g); let q = s.city[c].t[g], v = 0;
+  const base = CITIES[c].sells[g][1] * mark(s, c, g) * fashion(s, g), m = sellCap(s, c, g); let q = s.city[c].t[g], v = 0;
   for (let i = 0; i < n; i++, q--) v += base * PRICE.sell(q / m);
   return v * (cityEvent(s, c, g, 'scarce') ? 1.5 : cityEvent(s, c, g, 'sale') ? 0.6 : 1);
 }
 /** 現在的價格倍率，1 是平常價 */
-export const wantRate = (s, c, g) => PRICE.want(s.city[c].s[g] / wantCap(s, c, g)) * (cityEvent(s, c, g, 'boom') ? 1.5 : 1);
-export const sellRate = (s, c, g) => PRICE.sell(s.city[c].t[g] / sellCap(s, c, g)) * (cityEvent(s, c, g, 'scarce') ? 1.5 : cityEvent(s, c, g, 'sale') ? 0.6 : 1);
+export const wantRate = (s, c, g) => PRICE.want(s.city[c].s[g] / wantCap(s, c, g)) * fashion(s, g) * (cityEvent(s, c, g, 'boom') ? 1.5 : 1);
+export const sellRate = (s, c, g) => PRICE.sell(s.city[c].t[g] / sellCap(s, c, g)) * fashion(s, g) * (cityEvent(s, c, g, 'scarce') ? 1.5 : cityEvent(s, c, g, 'sale') ? 0.6 : 1);
 /** 這座城鎮來得及送到的訂單 */
 export const ordersFor = (s, c, wait = 0) => s.orders.filter(o => o.c === c && s.day + wait <= o.due);
 /** 賣 n 件的收入：先交訂單，剩下的照市價 */
@@ -209,7 +229,8 @@ export const cityOpen = (s, c) => s.lv >= CITIES[c].lv;
 
 /** 每種商品建議留多少在倉庫 */
 export function reserve(s, g, r = rates(s)) {
-  let n = r.use[g] * 15;
+  let n = r.use[g] * 15; const w = winterStock(s);
+  if (w && (g === '蔬菜' || g === '小麥')) n = r.use[g] * (w + 8); else if (w && g === '衣服' && !isWinter(s)) n *= 1.6; // 秋天開始存過冬的份
   for (const x of NEEDS) if (x.g === g && s.pop < x.from && s.pop >= x.from * 0.8) n = Math.max(n, x.use * x.from / 100 * 15);
   if (g === '木材') n = Math.max(n, 50);
   if (s.pop >= 150 && (g === '磚塊' || g === '石材')) n = Math.max(n, s.lv >= 3 && s.pop >= 450 && s.lv < 4 ? 90 : 45);
@@ -326,7 +347,7 @@ function moveShips(s, dt, ev) {
 // ---------- 事件與訂單 ----------
 const openCities = s => Object.keys(CITIES).filter(c => cityOpen(s, c));
 function startEvent(s, ev) {
-  const free = housing(s) - s.pop, can = Object.keys(EVENTS).filter(k => s.pop >= EVENTS[k].pop && !active(s, k) && !(k === 'harvest' && active(s, 'drought')) && !(k === 'drought' && active(s, 'harvest')) && !(k === 'settlers' && free < 5));
+  const free = housing(s) - s.pop, can = Object.keys(EVENTS).filter(k => s.pop >= EVENTS[k].pop && !active(s, k) && !(k === 'harvest' && active(s, 'drought')) && !(k === 'drought' && active(s, 'harvest')) && !(k === 'settlers' && free < 5) && !(isWinter(s) && (k === 'harvest' || k === 'drought')));
   if (!can.length) return; let x = rnd(s) * can.reduce((n, k) => n + EVENTS[k].w, 0), k = can.find(q => (x -= EVENTS[q].w) < 0) || can[0]; const d = EVENTS[k], e = { k, until: s.day + d.days * (k === 'plague' && has(s, '醫院') ? 0.5 : 1) }; s.stat.events++;
   if (d.city) { e.c = pick(s, openCities(s)); e.g = pick(s, Object.keys(CITIES[e.c][d.city])); if (s.ev.some(q => q.c === e.c && q.g === e.g)) return; }
   if (d.place) { e.c = pick(s, openCities(s).filter(c => PIRATES.risk[c] > 0)); if (!e.c) return; }
@@ -371,6 +392,7 @@ export function step(s, dt) {
   for (const k of ORDER) for (const b of by[k] || []) {
     const d = BUILDINGS[k], g = d.out[0], r = d.out[1] * makeRate(s, b);
     if (b.off) { b.stop = 'off'; continue; }
+    if (resting(s, b)) { b.stop = 'winter'; continue; }
     let f = e * dt, why = null; const room = (C - s.st[g]) / r;
     if (room <= 1e-6) { f = 0; why = 'full'; } else f = Math.min(f, room);
     if (f > 0) for (const i in d.inp) { const m = s.st[i] / d.inp[i]; if (m < f * 0.2) why = i; f = Math.min(f, m); }
@@ -384,7 +406,7 @@ export function step(s, dt) {
     const v = s.srv[n.g] = (s.srv[n.g] ?? 1) + ((y / x) - (s.srv[n.g] ?? 1)) * Math.min(1, dt * 2); // 半天左右的平均
     if (v < POP.servedOk) miss.push(n.g);
   }
-  for (const g of miss) if (!s.miss.includes(g)) { const basic = !!NEEDS.find(n => n.g === g).basic; if (basic) s.stat.outs++; ev.push({ e: 'out', g, basic }); }
+  for (const g of miss) if (!s.miss.includes(g)) { const basic = !!NEEDS.find(n => n.g === g).basic; if (basic) { s.stat.outs++; s.cold = 1; } ev.push({ e: 'out', g, basic }); }
   s.miss = miss; s.sat = 1 - miss.length / act.length;
   const H = housing(s), bad = miss.some(g => NEEDS.find(n => n.g === g).basic), before = s.pop;
   if (bad || s.pop > H) s.pop = Math.max(POP.min, s.pop * (1 - POP.shrink * level(s).shrink * dt));
@@ -401,6 +423,8 @@ export function step(s, dt) {
     if (q.dir > 0) q.pop = Math.min(d.max, q.pop * (1 + CITY.grow * (has(s, '港灣女神像') ? 2 : 1) * dt)); else if (q.dir < 0) q.pop = Math.max(d.pop * CITY.floor, q.pop * (1 - CITY.shrink * dt));
     if (q.dir < 0 && was >= 0) ev.push({ e: 'city', c });
   }
+  const now = seasonIndex(s);
+  if (now !== s.sea) { if (s.sea === 3 && !s.cold && s.pop >= 40) s.stat.winters++; s.cold = miss.length && now === 3 ? 1 : 0; s.sea = now; ev.push({ e: 'season', i: now }); }
   moveShips(s, dt, ev); chance(s, ev); goals(s, ev);
   return ev;
 }
@@ -411,6 +435,7 @@ export function load(o) {
   if (o.cfg && !(LEVELS[o.cfg.level] && STARTS[o.cfg.start] && LANDS[o.cfg.land] && o.cfg.land_seed > 0)) return null;
   const n = newGame(o.cfg?.land_seed || 1, { ...DEFAULTS, ...o.cfg }), s = { ...n, ...o, city: { ...n.city } };
   for (const c in n.city) { const q = o.city?.[c]; if (q?.pop > 0) s.city[c] = { ...n.city[c], ...q, s: { ...n.city[c].s, ...q.s }, t: { ...n.city[c].t, ...q.t } }; }
+  if (o.yr0 === undefined) { s.yr0 = s.day; s.sea = 0; } // 沒有四季的舊存檔從春天開始
   s.stat = { ...n.stat, ...o.stat }; if (o.stat?.outs === undefined) s.stat.outs = 1; // 舊存檔沒有紀錄，不算「從不挨餓」
   if (!o.done) { // 0.2 以前的存檔：把舊目標換成新的章節，已領過的不再發
     for (let i = 0; i < (o.mission || 0); i++) s.done['m' + i] = 1; delete s.mission;
