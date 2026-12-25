@@ -48,7 +48,7 @@ test('訂單交齊會付較高的價錢，城鎮人口增加；過期不扣錢',
 test('事件會影響產量、船速和價格，結束後恢復', () => {
   const s = E.newGame(5); s.nextEv = s.nextOrd = 999; const m = E.rates(s).make.鹹魚; s.ev.push({ k: 'storm', until: 3 }); assert.equal(E.rates(s).make.鹹魚, m / 2); E.sail(s, s.ships[0], '霧灣', { 鹹魚: 10 }, {}); run(s, 2.5); assert.ok(s.ships[0].city); run(s, 1.5); assert.equal(s.ships[0].city, null); assert.equal(s.ev.length, 0);
   const p = E.sellValue(s, '霧灣', '陶器', 1); s.ev.push({ k: 'boom', c: '霧灣', g: '陶器', until: 99 }); assert.ok(Math.abs(E.sellValue(s, '霧灣', '陶器', 1) / p - 1.5) < .01);
-  s.ev.push({ k: 'plague', until: 99 }); s.gold = 1000; const q = s.pop; run(s, 1); assert.equal(s.pop, q); assert.ok(E.callDoctor(s)); run(s, 1); assert.ok(s.pop > q);
+  s.ev.push({ k: 'plague', until: 99 }); for (const b of s.b) if (b.k === '木屋') b.sick = 7; s.gold = 1000; const q = s.pop, w = E.workers(s); run(s, 1); assert.equal(s.pop, q); assert.ok(w < q * .4); assert.ok(E.callDoctor(s)); run(s, 1); assert.ok(s.pop > q);
 });
 test('特殊建築只能蓋一座，效果有作用；成就會記錄一次', () => {
   const s = E.newGame(5); s.nextEv = s.nextOrd = 999; s.pop = 1000; s.gold = 1e6; s.lv = 4; fill(s); const c0 = E.cap(s), p = E.findSpot(s, '大倉庫', 13, 8); assert.ok(E.place(s, '大倉庫', p.c, p.r)); assert.equal(E.cap(s), c0 * 1.4); const q = E.findSpot(s, '大倉庫', 13, 8); fill(s); assert.equal(E.place(s, '大倉庫', q.c, q.r), false);
@@ -86,4 +86,14 @@ test('居民沿著道路走，不會走進海裡；會說出缺少的東西', as
   for (const a of s.b) for (const b of s.b) { const w = route(a, b).slice(1, -1); for (let i = 1; i < w.length; i++) { const p = w[i - 1], q = w[i]; assert.ok((p[0] === q[0] && road(p)) || (p[1] === q[1] && row(p)), `${a.k}→${b.k}`); } }
   for (let i = 0; i < 600; i++) f.update(s, .5); assert.equal(f.list.length, Math.ceil(s.pop / 7)); assert.ok(new Set(f.list.map(p => p.act)).size >= 4); assert.ok(f.list.every(p => p.x > 0 && p.x < 27 * 26 && doing(s, p) && says(s, p).length));
   s.miss = ['蔬菜']; assert.ok(says(s, f.list[0])[0][0].includes('蔬菜'));
+});
+test('火災：沒有設施會燒毀，有消防站會撲滅；可以修理', () => {
+  const town = k => { const s = E.newGame(5); s.nextEv = s.nextOrd = 9999; s.ch = 9; if (k) E.place(s, k, 11, 22, true); const b = s.b[0]; b.fire = .01; s.ev.push({ k: 'fire', until: 9999, id: b.id, n: 1, lost: 0 }); fill(s); return [s, b, run(s, 6)]; };
+  const [s, b, ev] = town(); assert.ok(b.ruin && ev.some(e => e.e === 'burnt')); assert.equal(E.active(s, 'fire'), false); assert.equal(E.housing(s), 20 * s.b.filter(q => q.k === '木屋' && !q.ruin).length); fill(s); s.gold = 999; assert.ok(E.repair(s, b.id)); assert.ok(!b.ruin); assert.equal(s.gold, 969);
+  const [t, c] = town('消防站'); assert.ok(!c.ruin && !c.fire); assert.equal(t.stat.saved, 1); t.b[0].fire = .1; t.ev.push({ k: 'fire', until: 9999, n: 1, lost: 0 }); t.gold = 500; assert.ok(E.putOut(t)); assert.equal(t.gold, 440);
+});
+test('疾病會傳開，診所讓病人好得快；水井保護乾旱的農田', () => {
+  const sim = k => { const { s } = play({ days: 150, seed: 3 }); s.nextEv = s.nextOrd = 9999; s.ev = []; s.b = s.b.filter(b => b.k !== '診所'); for (const b of s.b) b.sick = b.imm = 0; const h = s.b.filter(b => BUILDINGS[b.k].house); h[0].sick = 7; if (k) for (const b of h) s.b.push({ id: s.nid++, k, c: b.c, r: b.r }); s.ev.push({ k: 'plague', until: 9999 }); let most = 0, d = 0; while (E.active(s, 'plague') && d < 200) { fill(s); run(s, 1); d++; most = Math.max(most, E.sickHomes(s).length); } return [most, d]; };
+  const a = sim(), b = sim('診所'); assert.ok(a[1] > b[1] && a[0] >= b[0], a + ' / ' + b); assert.ok(b[1] < 12);
+  const s = E.newGame(5); E.place(s, '菜園', 7, 20, true); s.ev.push({ k: 'drought', until: 99 }); const x = E.rates(s).make.蔬菜; E.place(s, '水井', 7, 22, true); assert.ok(E.rates(s).make.蔬菜 > x * 1.6);
 });

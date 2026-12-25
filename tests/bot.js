@@ -18,6 +18,8 @@ export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, op
       }
       if (best) E.sail(s, h, best[1], best[2].sell, best[2].buy, false, E.pirateRisk(s, best[1], h) > .25);
     }
+    for (const b of s.b) if (b.ruin) E.repair(s, b.id);
+    if (E.active(s, 'fire') && s.gold > E.fireCost(s) * 3) E.putOut(s);
     if (E.active(s, 'plague') && s.gold > E.doctorCost(s) * 3) E.callDoctor(s);
     E.upgradePort(s);
     if (s.pop > 80) E.buyShip(s, s.ships.length < 2 ? '商船' : s.ships.length === 3 ? '武裝船' : '大貨船');
@@ -25,7 +27,7 @@ export function play({ days = 3000, skill = 1, trade = true, onDay, seed = 7, op
     const H = E.housing(s), T = Math.max(H, s.pop) * 1.1, free = E.workers(s) - E.jobs(s);
     const demand = g => { let d = 0; for (const n of NEEDS) if (n.g === g && T >= n.from * .95) d += n.use * T / 100; for (const k in BUILDINGS) d += (BUILDINGS[k].inp?.[g] || 0) * E.count(s, k) * .9; return d; };
     for (const k in BUILDINGS) if (BUILDINGS[k].mark && !E.has(s, k) && E.unlocked(s, k) && s.gold > BUILDINGS[k].cost * 1.3) { const p = E.findSpot(s, k, 13, 8); if (p) E.place(s, k, p.c, p.r); }
-    for (const n of COMFORT.needs) if (s.pop >= n.from * .95 && E.unlocked(s, n.k)) { const far = s.b.filter(b => BUILDINGS[b.k].house && !s.b.some(q => q.k === n.k && E.dist(q, b) <= BUILDINGS[n.k].serve)).length; if (far >= 2) { const p = E.findSpot(s, n.k, 13, 20); if (p) E.place(s, n.k, p.c, p.r); } }
+    for (const n of [...COMFORT.needs, { k: '消防站', from: 120 }, { k: '診所', from: 150 }]) if (s.pop >= n.from * .95 && E.unlocked(s, n.k)) { const far = s.b.filter(b => BUILDINGS[b.k].house && !s.b.some(q => q.k === n.k && E.dist(q, b) <= BUILDINGS[n.k].serve)).length; if (far >= 2) { const p = E.findSpot(s, n.k, 13, 20); if (p) E.place(s, n.k, p.c, p.r); } }
     let todo = null;
     for (const k in BUILDINGS) {
       const b = BUILDINGS[k]; if (!b.out || !E.unlocked(s, k)) continue; let d = demand(b.out[0]);

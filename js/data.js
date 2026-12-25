@@ -45,13 +45,15 @@ export const BUILDINGS = {
   陶坊: { tab: 'work', w: 2, h: 2, cost: 250, mat: { 木材: 20 }, inp: { 黏土: 2 }, out: ['陶器', 2], pop: 180 },
   鐵匠鋪: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 20, 石材: 10 }, inp: { 鐵: 1, 木材: 1 }, out: ['工具', 1], pop: 180 },
   家具坊: { tab: 'work', w: 2, h: 2, cost: 400, mat: { 磚塊: 15, 石材: 10 }, inp: { 木材: 2 }, out: ['家具', 1], pop: 340 },
-  水井: { tab: 'life', serve: 5, w: 1, h: 1, cost: 60, mat: { 木材: 5 }, pop: 30, text: '附近 5 格內的住宅有水可用。' },
+  水井: { tab: 'life', serve: 5, w: 1, h: 1, cost: 60, mat: { 木材: 5 }, pop: 30, text: '附近 5 格內的住宅有水可用。滅火比較快，農田也不怕乾旱。' },
   花園: { tab: 'life', garden: 4, w: 2, h: 1, cost: 120, mat: { 木材: 5 }, pop: 50, text: '附近 4 格內的住宅品質增加 15%，可以抵消工坊的影響。' },
   市場: { tab: 'life', serve: 7, w: 2, h: 2, cost: 400, mat: { 木材: 30 }, pop: 130, text: '附近 7 格內的住宅買東西方便。' },
   教堂: { tab: 'life', serve: 8, w: 2, h: 2, cost: 900, mat: { 磚塊: 20, 石材: 20 }, pop: 320, text: '附近 8 格內的住宅有聚會的地方。' },
+  消防站: { tab: 'life', guard: true, serve: 7, w: 2, h: 2, cost: 350, mat: { 木材: 30 }, pop: 90, text: '附近 7 格內失火時很快撲滅，火也不容易蔓延過來。' },
+  診所: { tab: 'life', serve: 8, w: 2, h: 2, cost: 450, mat: { 木材: 30 }, pop: 110, text: '附近 8 格內的病人好得快三倍，病也不容易傳開。' },
   燈塔: { tab: 'mark', mark: true, w: 2, h: 2, cost: 2500, mat: { 木材: 40, 石材: 40 }, pop: 150, text: '船速加快 15%，暴風雨不會拖慢船隻。' },
   大倉庫: { tab: 'mark', mark: true, w: 3, h: 2, cost: 3000, mat: { 木材: 80, 磚塊: 40 }, pop: 220, text: '每種商品可以多存 40%。' },
-  醫院: { tab: 'mark', mark: true, w: 3, h: 2, cost: 5000, mat: { 磚塊: 60, 玻璃: 8 }, pop: 320, text: '流行病時間減半，工人不會減少。' },
+  醫院: { tab: 'mark', mark: true, w: 3, h: 2, cost: 5000, mat: { 磚塊: 60, 玻璃: 8 }, pop: 320, text: '全城的病人好得快一倍，生病也不影響工作。' },
   交易所: { tab: 'mark', mark: true, w: 3, h: 2, cost: 8000, mat: { 磚塊: 60, 石材: 60, 玻璃: 10 }, pop: 420, text: '賣貨收入增加 8%，同時可以有 4 張訂單。' },
   大教堂: { tab: 'mark', mark: true, w: 4, h: 4, cost: 15000, mat: { 磚塊: 150, 石材: 150, 玻璃: 40 }, pop: 600, text: '人口成長加快 40%，稅收增加 25%。' },
   港灣女神像: { tab: 'mark', mark: true, w: 3, h: 4, cost: 30000, mat: { 石材: 300, 工具: 80, 玻璃: 60 }, pop: 950, text: '五座城鎮的人口成長速度加倍。' },
@@ -167,12 +169,21 @@ export const WEATHER = {
   snow: { name: '下雪', icon: 'snow', rate: { 伐木場: 0.8 }, text: '伐木場產量減少 20%。' },
 };
 
+// 災害。fire：burn 每天燒毀幾成，douse 每天滅火的進度（沒有設施、水井、消防站、下雨），spread 每天燒到鄰居的機會，most 一場火最多燒幾棟，pay 每棟的救火費，fix 修理費是造價的幾成
+// sick：days 自然痊癒天數，spread 每天傳給附近一棟住宅的機會，range 傳染距離，immune 痊癒後幾天不會再病，pay 每位病人的醫藥費
+export const DISASTER = {
+  fire: { burn: 0.28, douse: { none: 0.08, well: 0.3, station: 2.5, rain: 0.2 }, spread: 0.1, most: 8, pay: 60, fix: 0.5, safe: ['採石場', '黏土坑', '菜園', '麥田', '牧場'] },
+  sick: { days: 7, spread: 0.04, range: 4.5, immune: 40, pay: 4 },
+  dry: { alone: 0.5, well: 0.85 }, // 乾旱時農田的產量，附近有沒有水井
+};
+
 // 隨機事件。days：持續天數；pop：人口達到多少才會發生；w：出現機會；good：對玩家有利
 export const EVENTS = {
   storm: { name: '暴風雨', icon: 'storm', days: 4, pop: 40, w: 3, text: '船的速度減半，漁寮產量減半。' },
   harvest: { name: '豐收', icon: 'wheat', days: 10, pop: 40, w: 3, good: true, text: '菜園和麥田的產量增加 60%。' },
-  drought: { name: '乾旱', icon: 'sun', days: 8, pop: 90, w: 2, text: '菜園和麥田的產量減半。' },
-  plague: { name: '流行病', icon: 'sad', days: 8, pop: 120, w: 2, text: '人口停止成長，工人減少四分之一。可以花錢請醫生。' },
+  drought: { name: '乾旱', icon: 'sun', days: 8, pop: 90, w: 2, text: '菜園和麥田的產量減半，附近 5 格內有水井的只少 15%。也比較容易失火。' },
+  plague: { name: '流行病', icon: 'sick', days: 99, pop: 140, w: 2, text: '病會在附近的住宅之間傳開。病人越多，工作和人口成長越慢。' },
+  fire: { name: '火災', icon: 'fire', days: 99, pop: 110, w: 2, text: '火會燒到隔壁的建築。燒毀的建築要修理才能使用。' },
   feast: { name: '節慶', icon: 'happy', days: 6, pop: 80, w: 3, good: true, text: '麵包和啤酒的消耗加倍。所有需求都有供應時，人口成長加倍。' },
   settlers: { name: '新移民', icon: 'pop', days: 0, pop: 60, w: 2, good: true, text: '一批新居民搬進空房。' },
   boom: { name: '大量收購', icon: 'coin', days: 12, pop: 40, w: 4, city: 'wants', good: true, text: '收購價漲到 1.5 倍。' },
@@ -180,7 +191,7 @@ export const EVENTS = {
   pirates: { name: '海盜出沒', icon: 'pirate', days: 14, pop: 180, w: 3, place: true, text: '這條航線的海盜風險變成三倍。可以付錢護航，或派武裝船趕走海盜。' },
   sale: { name: '大拍賣', icon: 'coin', days: 10, pop: 60, w: 2, city: 'sells', good: true, text: '售價降到 6 折。' },
 };
-export const EVENT_RULES = { first: 10, gap: [9, 17], max: 2, doctor: 1.5 }; // doctor：每位居民的醫療費
+export const EVENT_RULES = { first: 10, gap: [9, 17], max: 2 };
 // 限時訂單。rate：收購價是平常價的幾倍；bonus：全部交齊時額外得到貨款的幾成；grow：那座城鎮增加的人口
 export const ORDER_RULES = { first: 6, gap: [6, 12], max: 3, rate: 1.4, bonus: 0.25, grow: 0.03, slack: [5, 12] };
 
@@ -207,6 +218,7 @@ export const ACHIEVEMENTS = [
   { id: 'pirate', t: '海盜剋星', d: '用武裝船趕走 3 次海盜', ok: s => s.stat.chased >= 3 },
   { id: 'fleet', t: '王牌船隊', d: '五艘船的船長都升到 4 級', ok: s => s.ships.length >= 5 && s.ships.every(h => h.xp >= CAPTAIN_DAYS[3]) },
   { id: 'cozy', t: '宜居城市', d: '800 人以上，居住品質 95%', ok: s => s.pop >= 800 && s.comfort >= 0.95 },
+  { id: 'fire', t: '防火專家', d: '三場火災都沒有建築燒毀', ok: s => s.stat.saved >= 3 },
   { id: 'winter1', t: '安穩過冬', d: '一整個冬天都沒有缺過食物和衣服', ok: s => s.stat.winters >= 1 },
   { id: 'winter5', t: '不怕寒冬', d: '累計五個冬天都沒有缺過食物和衣服', ok: s => s.stat.winters >= 5 },
   { id: 'mark1', t: '第一座地標', d: '蓋一座特殊建築', ok: s => MARKS.some(k => has(s, k)) },

@@ -1,8 +1,8 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
 import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS } from './data.js';
-import { T, I, building, isShed, snowcap, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
+import { T, I, building, isShed, snowcap, ruin, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
 import { Folk } from './folk.js';
-import { occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
+import { burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
 export const BOX = { x: -110, y: -110, w: W + 220, h: H + 440 };
@@ -41,7 +41,8 @@ export class Town {
     for (const g in GOODS) { add('b_' + g, badge(GOODS[g].icon), 28, 28, 3); add('x_' + g, badge(GOODS[g].icon, '#ff9a7a'), 28, 28, 3); }
     add('off', badge('pause', '#5b7282'), 28, 28, 3); add('full', badge('box', '#5b7282'), 28, 28, 3);
     for (let q = 0; q < 4; q++) for (let i = 0; i < 4; i++) add('t' + i + q, tree(18, 18, .75 + i * .13, i !== 1, q === 3 || i === 1 || (q === 2 && i === 3) || (q === 0 && i === 2) ? LEAVES[q] : null), 42, 42, 3);
-    for (const k in BUILDINGS) { const { w, h } = BUILDINGS[k]; if (!this.sp['snow' + w + h]) { this.sp['snow' + w + h] = 1; add('snow' + w + h, snowcap(w, h), w * T, h * T, 2); } }
+    for (const k in BUILDINGS) { const { w, h } = BUILDINGS[k]; if (!this.sp['snow' + w + h]) { this.sp['snow' + w + h] = 1; add('snow' + w + h, snowcap(w, h), w * T, h * T, 2); add('ruin' + w + h, ruin(w, h), w * T, h * T, 3); } }
+    add('fire', badge('fire'), 28, 28, 3); add('sick', badge('sick', '#e8f6ea'), 28, 28, 3); add('fix', badge('build', '#c23a22'), 28, 28, 3);
     add('winter', badge('snow', '#e3f1f7'), 28, 28, 3);
     for (let i = 0; i < 5; i++) for (const k in SHIPS) add('s' + i + k, fleet(k, SHIP_COL[i]), 60, 90, 3, -30, -45);
     for (let i = 1; i < 5; i++) add('h' + i, harbour(i), 48 * i + 10, 50, 3);
@@ -98,20 +99,27 @@ export class Town {
     }
     const run = efficiency(s);
     for (const b of s.b) {
-      const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; put(b.k + (D.house ? b.id % 6 : 0), x, y);
+      const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; put(b.ruin ? 'ruin' + D.w + D.h : b.k + (D.house ? b.id % 6 : 0), x, y);
       if (snowy && !D.garden) { g.globalAlpha = snowy * (D.out && !isShed(b.k) ? .9 : .75); put('snow' + D.w + D.h, x, y); g.globalAlpha = 1; }
       if (this.sel === b.id) { g.strokeStyle = '#ffcf4a'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, D.w * T - 3, D.h * T - 3); }
     }
     for (const b of s.b) {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; const w = D.w * T, h = D.h * T;
-      if (D.house || (isShed(b.k) && !b.stop && run > 0)) { // 煙囪
+      if (!b.ruin && (D.house || (isShed(b.k) && !b.stop && run > 0))) { // 煙囪
         if (D.house && b.id % 2) continue; const cx = x + 5 + (w - 10) * .72, cy = y + 5 + (h - 10) * .24;
         for (let i = 0; i < 3; i++) { const p = (this.clock * .35 + i / 3 + b.id * .37) % 1; g.fillStyle = `rgba(255,255,255,${(.6 * (1 - p)).toFixed(2)})`; g.beginPath(); g.arc(cx + p * 15, cy - p * 17, 2 + p * 5, 0, 7); g.fill(); }
       }
     }
     for (const b of s.b) {
-      const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!D.out || !seen(x, y)) continue;
+      const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!D.out || b.ruin || b.fire > 0 || !seen(x, y)) continue;
       const n = b.off ? 'off' : b.stop === 'winter' ? 'winter' : b.stop === 'full' ? 'full' : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
+    }
+    for (const b of s.b) { // 失火、燒毀和生病
+      if (!b.ruin && !(b.fire > 0) && !(b.sick > 0)) continue; const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T, w = D.w * T, h = D.h * T; if (!seen(x, y)) continue;
+      if (b.ruin) { put('fix', x + w / 2 - 13, y + h / 2 - 13); continue; } if (b.sick > 0) put('sick', x + w - 27, y + h - 27, 24, 24); if (!(b.fire > 0)) continue;
+      g.fillStyle = `rgba(255,120,30,${(.28 + .1 * Math.sin(now / 90 + b.id)).toFixed(2)})`; g.fillRect(x + 2, y + 2, w - 4, h - 4);
+      for (let i = 0; i < 3; i++) { const p = (now / 1600 + i / 3) % 1; g.fillStyle = `rgba(50,45,45,${(.45 * (1 - p)).toFixed(2)})`; g.beginPath(); g.arc(x + w / 2 + p * 22, y + h * .3 - p * 34, 6 + p * 12, 0, 7); g.fill(); }
+      for (let i = 0; i < 5; i++) { const fx = x + 9 + (w - 18) * hash(i, b.id), fy = y + h * .45 + (h * .42) * hash(b.id, i), k = 9 + 7 * Math.min(1, b.fire + .4) + 3 * Math.sin(now / 80 + i * 2); for (const [c, q] of [['#e2572b', 1], ['#ffcf4a', .55]]) { g.fillStyle = c; g.beginPath(); g.moveTo(fx, fy - k * 1.7 * q); g.quadraticCurveTo(fx + k * .9 * q, fy - k * .3 * q, fx, fy + k * .3 * q); g.quadraticCurveTo(fx - k * .9 * q, fy - k * .3 * q, fx, fy - k * 1.7 * q); g.fill(); } }
     }
     if (this.layer) { // 居住品質圖層
       for (const b of s.b) if (BUILDINGS[b.k].house) { const q = homeComfort(s, b).v, x = b.c * T + 4, y = b.r * T + 14; g.fillStyle = q >= .8 ? '#2b7d3c' : q >= .55 ? '#b87a0c' : '#c23a22'; g.beginPath(); g.roundRect ? g.roundRect(x, y, 44, 24, 9) : g.rect(x, y, 44, 24); g.fill(); g.fillStyle = '#fff'; g.font = '15px Huninn, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(q * 100) + '%', x + 22, y + 13); }
@@ -139,7 +147,7 @@ export class Town {
       const range = D.serve || D.garden || COMFORT.noise[G.k], loud = !!COMFORT.noise[G.k];
       if (range) { // 影響範圍
         g.fillStyle = loud ? 'rgba(194,58,34,.16)' : 'rgba(255,255,255,.28)'; g.strokeStyle = loud ? '#c23a22' : '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x + D.w * T / 2, y + D.h * T / 2, range * T, 0, 7); g.fill(); g.stroke();
-        for (const b of s.b) if (BUILDINGS[b.k].house && dist(b, G) <= range) { g.strokeStyle = loud ? '#c23a22' : '#2b7d3c'; g.lineWidth = 4; g.strokeRect(b.c * T + 3, b.r * T + 3, 46, 46); }
+        for (const b of s.b) if ((D.guard ? burnable(b) : BUILDINGS[b.k].house) && dist(b, G) <= range) { g.strokeStyle = loud ? '#c23a22' : '#2b7d3c'; g.lineWidth = 4; g.strokeRect(b.c * T + 3, b.r * T + 3, 46, 46); }
       }
       g.globalAlpha = ok ? 1 : .6; put(G.k + (D.house ? s.nid % 6 : 0), x, y); if (D.out) put('b_' + D.out[0], x + D.w * T / 2 - 13, y + D.h * T / 2 - 13); g.globalAlpha = 1;
       g.strokeStyle = ok ? '#2b7d3c' : '#c23a22'; g.lineWidth = 3; g.strokeRect(x - 2, y - 2, D.w * T + 4, D.h * T + 4);
