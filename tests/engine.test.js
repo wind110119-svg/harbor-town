@@ -29,7 +29,7 @@ test('從頭玩可以到 1000 人，途中數值都正常', () => {
   const { s } = play({ skill: 2, days: 700, onDay: s => { assert.ok(s.gold >= 0 && s.pop <= MAX_POP); for (const g of E.names) assert.ok(s.st[g] >= -1e-6 && s.st[g] <= E.cap(s) + 1e-6, g); } }); assert.ok(s.pop >= 999.5, '只到 ' + s.pop); assert.ok(s.lv >= 3); assert.ok(s.day > 150);
 });
 test('完全不貿易也不會卡死', () => { const { s } = play({ trade: false, days: 200 }); assert.ok(s.pop >= 20); });
-test('離線清單包含所有程式檔案', () => { const sw = readFileSync('sw.js', 'utf8'); for (const f of JSON.parse(sw.match(/FILES = (\[.*?\])/)[1].replaceAll("'", '"'))) if (f !== './') assert.ok(existsSync(f), f); for (const f of ['app', 'art', 'data', 'engine', 'folk', 'sea', 'town']) assert.ok(sw.includes(`js/${f}.js`)); assert.ok(Object.values(GOODS).every(g => g.icon)); });
+test('離線清單包含所有程式檔案', () => { const sw = readFileSync('sw.js', 'utf8'); for (const f of JSON.parse(sw.match(/FILES = (\[.*?\])/)[1].replaceAll("'", '"'))) if (f !== './') assert.ok(existsSync(f), f); for (const f of ['app', 'art', 'data', 'engine', 'folk', 'haul', 'sea', 'town']) assert.ok(sw.includes(`js/${f}.js`)); assert.ok(Object.values(GOODS).every(g => g.icon)); });
 test('城鎮缺貨時漲價，充足時跌價', () => {
   const s = E.newGame(), c = '霧灣', v = q => { s.city[c].s.陶器 = q; return E.sellValue(s, c, '陶器', 1); }, k = CITIES[c].wants.陶器[0] * 1.2 * 30;
   assert.ok(v(0) > v(k / 2) * 1.5 && v(k / 2) > v(k) * 1.5); const b = q => { s.city[c].t.木材 = q; return E.buyCost(s, c, '木材', 1); }; assert.ok(b(5) > b(144) * 1.5);
@@ -111,3 +111,15 @@ test('每個劇本都放得下起始建築，不能放著不管就過關，存�
   assert.equal(E.load({ ...E.newGame(3), cfg: { ...E.DEFAULTS, land_seed: 3, scene: '沒有這關' } }), null);
 });
 test('劇本可以過關並得到星星', () => { for (const k of ['荒島起步', '大火之後', '訂單大王']) { let r; play({ seed: 44, days: SCENES[k].days, long: true, options: { scene: k }, onEvent: e => { if (e.e === 'scene') r = e; } }); assert.ok(r?.win && r.star >= 1, k); } });
+test('搬運：產品要搬進倉庫才算庫存，總量守恆；沒有搬運工會停工', async () => {
+  const L = await import('../js/haul.js'), s = E.newGame(5); s.nextEv = s.nextOrd = 9999; s.ch = 9; s.pop = 40; for (const k of ['麥田', '麵包坊']) { const p = E.findSpot(s, k, 13, 20); assert.ok(E.place(s, k, p.c, p.r, true)); }
+  s.st.小麥 = 0; const n0 = s.st.麵包; run(s, .3); assert.equal(s.st.小麥, 0); assert.ok(s.b.find(b => b.k === '麥田').box > 0); run(s, 6); assert.ok(s.st.麵包 > n0, '麵包應該進倉庫');
+  L.setCrew(s, 0, 0); run(s, 12); assert.equal(s.men.length, 0); assert.equal(s.b.find(b => b.k === '麥田').stop, 'haul'); const st = s.st.小麥; run(s, 1); assert.equal(s.st.小麥, st); L.setCrew(s, 0, null); run(s, 3); assert.ok(s.men.length >= 3 && s.st.小麥 + s.st.麵包 > st);
+  const t = E.newGame(5); t.b = t.b.filter(b => b.k !== '漁寮'); E.place(t, '伐木場', 14, 25, true) || E.place(t, '伐木場', 7, 25, true); t.nextEv = t.nextOrd = 9999; t.ch = 9; const all = () => t.st.木材 + t.b.reduce((n, b) => n + (b.box || 0), 0) + t.men.reduce((n, m) => n + (m.g === '木材' ? m.n : 0), 0), a = all(), e = E.efficiency(t); run(t, 5); assert.ok(all() > a && all() <= a + 25.01, `${a} → ${all()}`);
+});
+test('小倉庫縮短距離；手推車一次搬更多；舊存檔得到補助', async () => {
+  const L = await import('../js/haul.js'), s = play({ days: 150, seed: 1 }).s, far = s.b.filter(b => BUILDINGS[b.k].out).sort((a, b) => L.nearest(s, b).len - L.nearest(s, a).len)[0], d = L.nearest(s, far).len; s.pop = 300; s.lv = 3; s.gold = 1e5; fill(s);
+  const need = L.haulStats(s).need; const p = E.findSpot(s, '小倉庫', far.c, far.r); assert.ok(E.place(s, '小倉庫', p.c, p.r)); assert.ok(L.nearest(s, far).len <= d); for (const q of L.depots(s)) L.buyCart(s, q.id); assert.ok(L.haulStats(s).need < need);
+  const o = JSON.parse(JSON.stringify(s)); for (const k of ['men', 'crew', 'gift', 'cart', 'nextCrew']) delete o[k]; o.b = o.b.filter(b => b.k !== '小倉庫'); for (const b of o.b) { delete b.box; delete b.inb; delete b.run; } const t = E.load(o); assert.equal(t.gift, 2); assert.ok(t.men.length >= 3); const g = t.gold, q = E.findSpot(t, '小倉庫', 13, 14); assert.ok(E.place(t, '小倉庫', q.c, q.r)); assert.equal(t.gold, g); assert.equal(t.gift, 1);
+  const pop = t.pop; run(t, 6); assert.ok(t.pop >= pop - 1); assert.ok(!t.b.some(b => b.stop === 'input'), '補助後不應該馬上缺原料');
+});

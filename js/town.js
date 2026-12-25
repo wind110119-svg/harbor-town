@@ -1,7 +1,8 @@
 // 城鎮地圖：把 SVG 圖先畫成點陣圖，再用 canvas 組合，支援拖曳與兩指縮放。
-import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS } from './data.js';
+import { MAP, BUILDINGS, GOODS, COMFORT, SHIPS, HAUL } from './data.js';
 import { T, I, building, isShed, snowcap, ruin, slab, LEAVES, badge, svgDoc, ground, harbour, fleet, tree, land } from './art.js';
-import { Folk } from './folk.js';
+import { Folk, route } from './folk.js';
+import { PORT, hasCart } from './haul.js';
 import { ROADS, burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
@@ -33,13 +34,14 @@ export class Town {
     for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) if (!isRoad(c, r)) {
       const d = Math.hypot(c - 13, (r - 21) * .8), p = hash(c, r); if (p < Math.min(.62, d * .045)) this.trees.push({ c, r, x: (c + .3 + hash(r, c) * .4) * T, y: (r + .3 + hash(c + 9, r) * .4) * T, k: Math.floor(hash(c, r + 5) * 4) });
     }
-    this.folk = new Folk(); this.walked = 0;
+    this.folk = new Folk(); this.walked = 0; this.men = []; this.paths = new Map();
   }
   async init() {
     const j = [], add = (n, ...a) => j.push(raster(...a).then(r => this.sp[n] = r));
     add('ground', ground(MAP, BOX), BOX.w, BOX.h, 2, BOX.x, BOX.y);
     for (const k in BUILDINGS) { const b = BUILDINGS[k], n = b.house ? 6 : 1; for (let v = 0; v < n; v++) add(k + v, building(k, b.w, b.h, v), b.w * T + 8, b.h * T + 8, 3); }
     for (const g in GOODS) { add('b_' + g, badge(GOODS[g].icon), 28, 28, 3); add('x_' + g, badge(GOODS[g].icon, '#ff9a7a'), 28, 28, 3); }
+    add('haul', badge('cart', '#ffc9b5'), 28, 28, 3); add('input', badge('cart', '#ffe7a3'), 28, 28, 3);
     add('off', badge('pause', '#5b7282'), 28, 28, 3); add('full', badge('box', '#5b7282'), 28, 28, 3);
     for (let q = 0; q < 4; q++) for (let i = 0; i < 4; i++) add('t' + i + q, tree(18, 18, .75 + i * .13, i !== 1, q === 3 || i === 1 || (q === 2 && i === 3) || (q === 0 && i === 2) ? LEAVES[q] : null), 42, 42, 3);
     for (const k in BUILDINGS) { const { w, h } = BUILDINGS[k]; if (!this.sp['snow' + w + h]) { this.sp['snow' + w + h] = 1; add('snow' + w + h, snowcap(w, h), w * T, h * T, 2); add('ruin' + w + h, ruin(w, h), w * T, h * T, 3); } }
@@ -76,7 +78,21 @@ export class Town {
     const edge = Math.min(.12, .5 / D), q = h.t / D, k = q < edge ? q / edge : q > 1 - edge ? (1 - q) / edge : 1; if (k >= 1) return null;
     const out = q < .5, dir = i % 2 ? 1 : -1; return [x0 + dir * (20 + k * 230), y0 + k * 130, out ? (dir > 0 ? 118 : -118) : (dir > 0 ? -62 : 62), Math.min(1, (1 - k) * 4)];
   }
-  draw(s, now, days) {
+  /** 搬運工現在的位置。ahead 是還沒算進規則的時間，讓移動更平順 */
+  porters(s, ahead) {
+    this.men.length = s.men.length;
+    s.men.forEach((m, i) => {
+      const q = this.men[i] ??= { i }, d = m.d ? s.b.find(b => b.id === m.d) : PORT, b = s.b.find(x => x.id === m.b); q.on = false; if (!m.b || !d) return;
+      const key = m.d + '-' + m.b; let w = this.paths.get(key); if (!w) { if (!b) return; const at = route(d, b); w = { at, len: at.reduce((n, p, j) => (j ? n + Math.hypot(p[0] - at[j - 1][0], p[1] - at[j - 1][1]) : 0), 0) }; this.paths.set(key, w); }
+      let k = Math.min(1, (m.x + ahead * HAUL.speed) / m.L); if (m.back) k = 1 - k; let left = k * w.len, j = 1; const P = w.at;
+      for (; j < P.length - 1; j++) { const l = Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]); if (left <= l) break; left -= l; }
+      const [x, y] = P[j - 1], [u, v] = P[j], l = Math.hypot(u - x, v - y) || 1, a = Math.min(1, left / l), side = m.back ? 5 : -5, along = Math.abs(u - x) > Math.abs(v - y);
+      q.x = x + (u - x) * a + (along ? 0 : -side); q.y = y + (v - y) * a + (along ? side : 0); q.dir = Math.atan2(v - y, u - x) + (m.back ? Math.PI : 0); q.g = m.n > 0 ? m.g : null; q.cart = hasCart(s, d); q.on = true;
+    });
+    return this.men;
+  }
+  hitPorter(x, y, r) { let best = null, bd = r; for (const q of this.men) if (q.on) { const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = q; } } return best; }
+  draw(s, now, days, ahead = 0) {
     const { g, view: v, d, sp } = this; if (!sp.ground) return;
     if (this.follow && this.follow.x !== undefined) this.focus(this.follow.x, this.follow.y);
     if (this.go) { const a = this.go, dx = a.x - v.x, dy = a.y - v.y; v.x += dx * .2; v.y += dy * .2; const px = v.x, py = v.y; this.clamp(); if (Math.abs(dx) + Math.abs(dy) < .6 || (px !== v.x && py !== v.y)) this.go = null; }
@@ -102,6 +118,13 @@ export class Town {
       g.fillStyle = COLORS[p.col]; g.beginPath(); g.ellipse(0, 0, 3.4, 5.2, 0, 0, 7); g.fill(); g.fillStyle = '#ffd9ae'; g.beginPath(); g.arc(.8, 0, 2.7, 0, 7); g.fill(); g.fillStyle = p.job && p.act !== 'back' ? '#e8b23d' : ['#5a3a26', '#2f2a28', '#8a5a34'][p.i % 3]; g.beginPath(); g.arc(-.4, 0, 2.5, 0, 7); g.fill(); g.restore();
       const icon = p.load ? 'b_' + p.load : s.miss.length && p.i % 4 === 0 ? 'x_' + s.miss[p.i % s.miss.length] : null; if (icon) put(icon, p.x - 7, p.y - 20, 15, 15);
     }
+    for (const q of this.porters(s, ahead)) { // 搬運工
+      if (!q.on || !seen(q.x, q.y)) continue; const sway = Math.sin(this.clock * 9 + q.i) * 1.7; g.save(); g.translate(q.x, q.y); if (this.follow === q) { g.strokeStyle = '#ffcf4a'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.stroke(); }
+      g.fillStyle = 'rgba(35,67,31,.3)'; g.beginPath(); g.ellipse(2, 3, 6, 4.5, 0, 0, 7); g.fill(); g.rotate(q.dir);
+      if (q.cart) { g.fillStyle = '#17324a'; g.fillRect(7, -5.6, 5, 2); g.fillRect(7, 3.6, 5, 2); g.fillStyle = '#a86b41'; g.fillRect(4, -4, 11, 8); g.fillStyle = '#cf9c66'; g.fillRect(5.2, -2.8, 8.600, 5.600); }
+      g.fillStyle = '#4a3528'; g.beginPath(); g.ellipse(sway, -2, 2.8, 1.6, 0, 0, 7); g.ellipse(-sway, 2, 2.8, 1.6, 0, 0, 7); g.fill(); g.fillStyle = '#17324a'; g.beginPath(); g.ellipse(0, 0, 3.8, 5.8, 0, 0, 7); g.fill(); g.fillStyle = '#ffd9ae'; g.beginPath(); g.arc(1, 0, 2.9, 0, 7); g.fill(); g.fillStyle = '#ffcf4a'; g.beginPath(); g.arc(-.4, 0, 2.8, 0, 7); g.fill(); g.restore();
+      if (q.g) put('b_' + q.g, q.x - 9, q.y - 24, 18, 18);
+    }
     const run = efficiency(s);
     for (const b of s.b) {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!seen(x, y)) continue; put(b.ruin ? 'ruin' + D.w + D.h : b.k + (D.house ? b.id % 6 : 0), x, y);
@@ -117,7 +140,7 @@ export class Town {
     }
     for (const b of s.b) {
       const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T; if (!D.out || b.ruin || b.fire > 0 || !seen(x, y)) continue;
-      const n = b.off ? 'off' : b.stop === 'winter' ? 'winter' : b.stop === 'full' ? 'full' : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
+      const n = b.off ? 'off' : b.stop === 'winter' ? 'winter' : b.stop === 'full' ? 'full' : b.stop === 'haul' || b.stop === 'input' ? b.stop : GOODS[b.stop] ? 'x_' + b.stop : 'b_' + D.out[0]; put(n, x + D.w * T / 2 - 13, y + D.h * T / 2 - 13);
     }
     for (const b of s.b) { // 失火、燒毀和生病
       if (!b.ruin && !(b.fire > 0) && !(b.sick > 0)) continue; const D = BUILDINGS[b.k], x = b.c * T, y = b.r * T, w = D.w * T, h = D.h * T; if (!seen(x, y)) continue;

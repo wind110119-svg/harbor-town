@@ -1,8 +1,9 @@
 // 畫面與操作。規則都在 engine.js，數值都在 data.js。
 import * as E from './engine.js';
-import { DAY_SECONDS, SPEEDS, MAX_POP, GOODS, CATS, NEEDS, POP, BUILDINGS, TABS, WORKERS, COMFORT, PORTS, SHIPS, SKILLS, SKILL_MAX, CAPTAIN_DAYS, PIRATES, CITIES, ACHIEVEMENTS, CHAPTERS, EVENTS, EVENT_RULES, ORDER_RULES, MAP, LEVELS, STARTS, LANDS, MARKETS, SITE, SCENES, PAVE, BEAUTY, YEAR, SEASONS, WEATHER } from './data.js';
+import { DAY_SECONDS, SPEEDS, MAX_POP, GOODS, CATS, NEEDS, POP, BUILDINGS, TABS, WORKERS, COMFORT, PORTS, SHIPS, SKILLS, SKILL_MAX, CAPTAIN_DAYS, PIRATES, CITIES, ACHIEVEMENTS, CHAPTERS, EVENTS, EVENT_RULES, ORDER_RULES, MAP, LEVELS, STARTS, LANDS, MARKETS, SITE, SCENES, PAVE, HAUL, BEAUTY, YEAR, SEASONS, WEATHER } from './data.js';
 import { I, ic, slab, building, fleet, svgDoc, T } from './art.js';
 import { Town } from './town.js';
+import * as L from './haul.js';
 import { doing, says } from './folk.js';
 import { seaMap } from './sea.js';
 
@@ -67,7 +68,7 @@ function page() {
   const p = $('page'); p.className = tab === 'store' || tab === 'sea' ? tab : '';
   if (tab === 'store') {
     const k = net(E.rates(s));
-    html(p, `<div><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:24px">倉庫</h2><span style="font-size:14.500px;color:#3d5768">每種最多存 ${E.cap(s)}，點商品看來源</span></div>${Object.keys(CATS).map(c => `<div class="sec">${CATS[c]}</div><div class="gr">${E.names.filter(g => GOODS[g].cat === c).map(g => { const nd = E.NEEDS_BY_NAME[g], lk = nd && s.pop < nd.from, full = s.st[g] >= E.cap(s) - .5; return `<button class="it ${lk ? 'lk' : ''}" data-a="good" data-g="${g}">${gi(g, 28)}<em>${g}</em><b>${n0(s.st[g])}</b><small class="${s.miss.includes(g) ? 'dn' : lk || full ? '' : cls(k[g])}">${s.miss.includes(g) ? '缺貨' : full ? '滿了' : lk ? nd.from + ' 人起' : Math.abs(k[g]) < .05 ? '持平' : '每天 ' + d1(k[g])}</small></button>`; }).join('')}</div>`).join('')}</div>`);
+    html(p, `<div><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:24px">倉庫</h2><span style="font-size:14.500px;color:#3d5768">每種最多存 ${E.cap(s)}，點商品看來源</span></div>${(h => `<button class="ship" style="margin:8px 0 0" data-a="haul">${ic('cart', 28)}<div><b>搬運</b><small class="${h.need > h.have + 1 ? 'dn' : ''}">每天要搬 ${n0(h.units)} 件，${h.need > h.have + 1 ? `只能搬約 ${n0(h.can)} 件` : `${h.have} 名搬運工忙得過來`}</small></div></button>`)(L.haulStats(s))}${Object.keys(CATS).map(c => `<div class="sec">${CATS[c]}</div><div class="gr">${E.names.filter(g => GOODS[g].cat === c).map(g => { const nd = E.NEEDS_BY_NAME[g], lk = nd && s.pop < nd.from, full = s.st[g] >= E.cap(s) - .5; return `<button class="it ${lk ? 'lk' : ''}" data-a="good" data-g="${g}">${gi(g, 28)}<em>${g}</em><b>${n0(s.st[g])}</b><small class="${s.miss.includes(g) ? 'dn' : lk || full ? '' : cls(k[g])}">${s.miss.includes(g) ? '缺貨' : full ? '滿了' : lk ? nd.from + ' 人起' : Math.abs(k[g]) < .05 ? '持平' : '每天 ' + d1(k[g])}</small></button>`; }).join('')}</div>`).join('')}</div>`);
   } else if (tab === 'sea') {
     const q = PORTS[s.lv + 1], cs = PORTS[s.lv].ships;
     html(p, `<div>${seaMap(s)}<div class="ships">${s.orders.map(o => `<button class="ship order" data-a="order" data-o="${o.id}">${gi(o.g, 30)}<div><b>${o.c}要 ${o.n} 件${o.g}</b><small>${o.got ? `已送 ${o.got} 件，` : ''}每件 ${o.pay}，交齊再加 ${o.bonus} 金幣</small><small class="${o.due - s.day < CITIES[o.c].days / 2 ? 'dn' : ''}">${o.due - s.day < CITIES[o.c].days / 2 ? '現在出發已經來不及' : `${Math.ceil(o.due - s.day)} 天內送到，單程 ${CITIES[o.c].days / 2} 天`}</small></div><em>送貨</em></button>`).join('')}${s.ships.map((h, i) => { const D = h.city && CITIES[h.city].days, V = E.shipSpeed(s, h), P = E.skillPoints(h); return `<button class="ship" data-a="ship" data-i="${i}">${ic('sail', 28)}<div><b>${h.n}</b><span style="font-size:13.500px;color:var(--sub)">　${h.k}，${h.cap} ${E.capLevel(h)} 級</span>${P ? '<small class="up">船長可以選新技能</small>' : ''}<small>${h.city ? (h.sold ? `從${h.city}回來，還要 ${Math.max(1, Math.ceil((D - h.t) / V))} 天` : `前往${h.city}，${Math.max(1, Math.ceil((D / 2 - h.t) / V))} 天後到`) + (h.rep ? '，自動往返' : '') : h.rep ? `等貨中，自動往返${h.plan.c}` : h.last ? `停在港口。上趟${h.last.c}收支 ${d1(h.last.inc - h.last.out)}` : '停在港口'}</small>${h.city ? `<div class="bar"><i style="width:${Math.round(h.t / D * 100)}%"></i></div>` : ''}</div>${h.city || h.rep ? '' : '<em>出航</em>'}</button>`; }).join('')}
@@ -84,14 +85,22 @@ function rootOf(g) {
   return g;
 }
 const flow = g => `<div class="flow">${chain(g).map(x => { const m = E.makerOf(x), c = E.sellerOf(x, s), bad = s.st[x] < 1; return `<div class="${bad ? 'bad' : ''}">${gi(x, 32)}${x}<small>${m ? m + (E.count(s, m) ? ' ' + E.count(s, m) : '：還沒蓋') : c + '進口'}</small><small>庫存 ${n0(s.st[x])}</small></div>`; }).join(ic('arrow', 17))}</div>`;
+/** 搬運工人數與手推車。id 是 0 時代表港口倉庫 */
+function crew(id) {
+  const d = L.depots(s).find(q => q.id === id), n = L.menOf(s, id), max = L.seats(s, d), set = s.crew[id] !== undefined, need = Math.ceil(L.demand(s).need[id]), c = HAUL.cartCost, l = E.lacking(s, c.gold, c.mat);
+  return `<h3>搬運</h3><div class="tr"><div class="n">搬運工<small>${set ? '手動設定' : '自動分配'}，附近的工坊需要約 ${need} 名</small></div><div class="stp"><button data-a="crew" data-id="${id}" data-n="${n - 1}" ${n <= 0 ? 'disabled' : ''} aria-label="減少搬運工">−</button><b>${n}</b><button data-a="crew" data-id="${id}" data-n="${n + 1}" ${n >= max ? 'disabled' : ''} aria-label="增加搬運工">+</button></div></div><p class="sum2">最多 ${max} 名。${set ? '' : '忙的時候會自動多派人。'}</p>${set ? `<button class="btn alt" data-a="crew" data-id="${id}" data-n="auto">改回自動分配</button>` : ''}${L.hasCart(s, d) ? `<div class="kv"><span>${ic('cart', 24)}手推車</span><span class="up">有，一次搬 ${HAUL.cart} 件</span></div>` : s.pop < HAUL.cartPop - .5 ? `<div class="kv"><span>${ic('cart', 24)}手推車</span><span>人口 ${HAUL.cartPop} 人後開放</span></div>` : `<button class="btn alt" data-a="cart" data-id="${id}" ${l.length ? 'disabled' : ''}>${ic('cart', 24)}${l.length ? '手推車' + lackText(l) : `買手推車，一次搬 ${HAUL.cart} 件`}</button><div style="display:flex;justify-content:center">${cost(c.gold, c.mat)}</div>`}`;
+}
+const depotName = id => (id ? s.b.find(b => b.id === id)?.k || '倉庫' : '港口倉庫');
 /** 擺放時說明這個位置的影響 */
 function placeHint(G) {
   const d = BUILDINGS[G.k], homes = s.b.filter(b => BUILDINGS[b.k].house), R = d.serve || d.garden || d.range || COMFORT.noise[G.k];
-  if (SITE[G.k] && E.siteBonus(s, G)) return `在${SITE[G.k][2]}，產量多 ${Math.round(E.siteBonus(s, G) * 100)}%`;
+  if (SITE[G.k] && E.siteBonus(s, G)) return `在${SITE[G.k][2]}，產量多 ${Math.round(E.siteBonus(s, G) * 100)}%${far}`;
+  if (d.depot) { const a = s.b.filter(b => BUILDINGS[b.k].out && L.nearest(s, b).len > 1.3 * E.dist(b, G) + 1); return a.length ? `縮短 ${a.length} 座工坊的搬運距離` : '這裡省不了多少路'; }
+  const far = d.out ? `，走到倉庫 ${Math.round(L.nearest(s, G).len)} 格` : '';
   if (d.guard) return `保護 ${s.b.filter(b => E.burnable(b) && E.dist(b, G) <= R).length} 棟建築`;
-  if (R) { const n = homes.filter(b => E.dist(b, G) <= R).length; return COMFORT.noise[G.k] ? (n ? `會吵到 ${n} 棟住宅` : '不會吵到住宅') : d.deco ? `${n} 棟住宅的品質增加 ${Math.round(d.deco * 100)}%` : `涵蓋 ${n} 棟住宅`; }
+  if (R) { const n = homes.filter(b => E.dist(b, G) <= R).length; return COMFORT.noise[G.k] ? (n ? `會吵到 ${n} 棟住宅` : '不會吵到住宅') + far : d.deco ? `${n} 棟住宅的品質增加 ${Math.round(d.deco * 100)}%` : `涵蓋 ${n} 棟住宅`; }
   if (d.house) { const q = E.homeComfort(s, G); return `居住品質 ${Math.round(q.v * 100)}%${q.miss.length ? '，附近缺' + q.miss.join('、') : q.noise.length ? '，太靠近' + [...new Set(q.noise)].join('、') : ''}`; }
-  return '拖曳到想要的位置';
+  return far ? far.slice(1) : '拖曳到想要的位置';
 }
 const shipPic = k => svgDoc(fleet(k, '#e2574c'), 60, 84, -30, -42);
 /** 隨機行情：說明哪些商品的長期價格特別好 */
@@ -108,7 +117,7 @@ const SHEETS = {
     return `<div class="tabs">${Object.keys(TABS).map(t => `<button data-a="bt" data-t="${t}" class="${t === bt ? 'on' : ''}">${TABS[t]}</button>`).join('')}</div>${extra}${Object.keys(BUILDINGS).filter(k => BUILDINGS[k].tab === bt).map(k => {
       const d = BUILDINGS[k], open = E.unlocked(s, k), n = E.count(s, k), ing = d.inp ? Object.keys(d.inp).map(g => `${g} ${d.inp[g]}`).join('、') + ' → ' : '';
       const text = d.text ? d.text : d.deco ? `附近 ${d.range} 格內的住宅品質增加 ${Math.round(d.deco * 100)}%` : d.house ? (d.upgradeOf ? `由木屋升級，可住 ${d.house} 人` : `可住 ${d.house} 人，人口上限 ${E.housing(s)} → ${Math.min(MAX_POP, E.housing(s) + d.house)}`) : `每天 ${ing}${d.out[0]} ${d.out[1]}${YEAR.farms.includes(k) ? '，冬天停產' : ''}`;
-      return `<button class="card ${open ? '' : 'lock'}" data-a="pick" data-k="${k}"><div class="em">${pic(k)}</div><div><b>${k}</b>${n && !d.mark ? `<span style="font-size:13.500px;color:var(--sub)">　已有 ${n} 座</span>` : ''}<small>${text}</small>${d.mark && n ? '<small class="up">已經蓋好了</small>' : open ? cost(d.cost, d.mat) : `<small class="dn">人口 ${d.pop} 人後開放</small>`}</div></button>`;
+      return `<button class="card ${open ? '' : 'lock'}" data-a="pick" data-k="${k}"><div class="em">${pic(k)}</div><div><b>${k}</b>${n && !d.mark ? `<span style="font-size:13.500px;color:var(--sub)">　已有 ${n} 座</span>` : ''}<small>${text}</small>${d.mark && n ? '<small class="up">已經蓋好了</small>' : E.isGift(s, k) ? `<small class="up">免費，還有 ${s.gift} 座</small>` : open ? cost(d.cost, d.mat) : `<small class="dn">人口 ${d.pop} 人後開放</small>`}</div></button>`;
     }).join('')}`;
   },
   road({ id }) {
@@ -116,20 +125,20 @@ const SHEETS = {
     return head('石板路', ic('build', 30)) + `<p>${done ? '這一段已經鋪好了。' : `會讓路旁 ${n} 棟住宅的品質增加 ${PAVE.v * 100}%。`}點地圖上的道路可以換一段。</p>${done ? '' : `<button class="btn" data-a="pave" ${l.length ? 'disabled' : ''}>${l.length ? lackText(l) : '鋪這一段'}</button><div style="display:flex;justify-content:center">${cost(PAVE.cost, PAVE.mat)}</div>`}${k > 1 || (done && k) ? `<button class="btn alt" data-a="pave" data-all="1" ${la.length ? 'disabled' : ''}>鋪完整條路，還有 ${k} 段</button><div style="display:flex;justify-content:center">${cost(PAVE.cost * k, all)}</div>` : ''}`;
   },
   place() {
-    const G = town.ghost, d = BUILDINGS[G.k], ok = E.fits(s, G.k, G.c, G.r), l = E.lacking(s, d.cost, d.mat);
-    return `<div class="place"><div><b style="font-size:18px">${G.k}</b><div style="font-size:14px;color:var(--sub)" class="${l.length || !ok ? 'dn' : ''}">${l.length ? lackText(l) : ok ? placeHint(G) : '這裡不能蓋'}</div>${cost(d.cost, d.mat)}</div><button class="rb" data-a="cancel" aria-label="取消">${ic('x', 24)}</button><button class="rb ok" data-a="put" aria-label="建造" ${ok && !l.length ? '' : 'disabled'}>${ic('ok', 28)}</button></div>`;
+    const G = town.ghost, d = BUILDINGS[G.k], ok = E.fits(s, G.k, G.c, G.r), free = E.isGift(s, G.k), l = free ? [] : E.lacking(s, d.cost, d.mat);
+    return `<div class="place"><div><b style="font-size:18px">${G.k}</b><div style="font-size:14px;color:var(--sub)" class="${l.length || !ok ? 'dn' : ''}">${l.length ? lackText(l) : ok ? placeHint(G) : '這裡不能蓋'}</div>${free ? '<div class="up">免費</div>' : cost(d.cost, d.mat)}</div><button class="rb" data-a="cancel" aria-label="取消">${ic('x', 24)}</button><button class="rb ok" data-a="put" aria-label="建造" ${ok && !l.length ? '' : 'disabled'}>${ic('ok', 28)}</button></div>`;
   },
   info({ id }) {
     const b = s.b.find(q => q.id === id); if (!b) return null; const d = BUILDINGS[b.k], up = BUILDINGS.磚屋, half = `退回 ${Math.floor(d.cost / 2)} 金幣和一半建材`;
     let t = '', no = false;
     if (b.ruin) { const c = E.repairCost(b), l = E.lacking(s, c.gold, c.mat); no = true; t = `<p class="dn">被火燒毀了，修好才能使用。</p><button class="btn" data-a="repair" ${l.length ? 'disabled' : ''}>${l.length ? lackText(l) : '修理'}</button><div style="display:flex;justify-content:center">${cost(c.gold, c.mat)}</div>`; }
     else if (b.fire > 0) { const v = E.fireCost(s); no = true; t = `<p class="dn">失火了！${E.covered(s, b, '消防站') ? '消防站正在滅火，很快就會控制住。' : E.covered(s, b, '水井') ? '居民正從附近的水井提水，但滅得很慢。' : '附近沒有消防站也沒有水井，很可能會燒毀。'}</p><button class="btn" data-a="douse" ${s.gold < v ? 'disabled' : ''}>花 ${v} 金幣馬上撲滅全部的火</button>`; }
-    else if (d.text) t = `<p class="up" style="font-size:17px">${d.text}</p>`;
+    else if (d.text) t = `<p class="up" style="font-size:17px">${d.text}</p>` + (d.depot ? crew(b.id) : '');
     else if (d.deco) t = `<p class="up">附近 ${d.range} 格內有 ${s.b.filter(x => BUILDINGS[x.k].house && E.dist(x, b) <= d.range).length} 棟住宅，品質增加 ${Math.round(d.deco * 100)}%。</p>`;
     else if (d.house) { t = `${b.sick > 0 ? `<p class="dn">住戶生病了，${E.covered(s, b, '診所') ? '附近的診所正在治療。' : '附近沒有診所，會病得比較久。'}</p>` : ''}<p>可以住 ${d.house} 人。全城住了 ${n0(s.pop)} 人，上限 ${E.housing(s)} 人。</p>`; const q = E.homeComfort(s, b); t += `<div class="kv"><span>居住品質</span><span class="${q.v >= .8 ? 'up' : 'dn'}">${Math.round(q.v * 100)}%</span></div>${COMFORT.needs.filter(n => s.pop >= n.from).map(n => `<div class="kv"><span>${n.k}</span><span class="${q.miss.includes(n.k) ? 'dn' : ''}">${q.miss.includes(n.k) ? '附近沒有' : '附近有'}</span></div>`).join('')}${q.deco.v ? `<div class="kv"><span>美化</span><span class="up">${q.deco.list.join('、')}，增加 ${Math.round(q.deco.v * 100)}%</span></div>` : ''}${q.noise.length ? `<div class="kv"><span>吵鬧的工坊</span><span class="dn">${[...new Set(q.noise)].join('、')}</span></div>` : ''}${q.garden ? '<div class="kv"><span>花園</span><span class="up">附近有</span></div>' : ''}`; if (b.k === '木屋') { const l = E.lacking(s, up.cost, up.mat), o = E.unlocked(s, '磚屋'); t += `<button class="btn" data-a="upgrade" ${o && !l.length ? '' : 'disabled'}>升級成磚屋，可住 40 人</button><div style="display:flex;justify-content:center">${cost(up.cost, up.mat)}</div>${o ? '' : `<p class="dn" style="text-align:center">人口 ${up.pop} 人後開放</p>`}`; } }
     else {
-      const e = E.efficiency(s), st = b.off ? '你已暫停這座建築' : b.stop === 'winter' ? `冬天休耕，不用付薪資。${Math.max(1, Math.ceil(E.winterStock(s)))} 天後恢復` : b.stop === 'full' ? `停工：倉庫的${d.out[0]}滿了` : GOODS[b.stop] ? `停工：缺${b.stop}` : e < .99 ? `人手不足，只有 ${Math.round(e * 100)}% 產量` : b.site ? `正常生產，在${SITE[b.k][2]}多 ${Math.round(b.site * 100)}%` : '正常生產';
-      t = `<p class="${b.off || b.stop || e < .99 ? 'dn' : 'up'}">${st}</p><div class="flow">${d.inp ? Object.keys(d.inp).map(g => `<div class="${s.st[g] < 1 ? 'bad' : ''}">${gi(g, 32)}${g} ${d.inp[g]}<small>庫存 ${n0(s.st[g])}</small></div>`).join('') + ic('arrow', 17) : ''}<div>${gi(d.out[0], 32)}${d.out[0]} ${d.out[1]}<small>庫存 ${n0(s.st[d.out[0]])}</small></div></div><p class="sum2">以上是每天的基本數量。需要 ${WORKERS} 名工人，薪資每天 ${Math.round(POP.upkeep[s.lv] * E.level(s).wage * 10) / 10} 金幣。</p><button class="btn alt" data-a="toggle">${b.off ? '恢復生產' : '暫停生產'}</button>`;
+      const e = E.efficiency(s), st = b.off ? '你已暫停這座建築' : b.stop === 'winter' ? `冬天休耕，不用付薪資。${Math.max(1, Math.ceil(E.winterStock(s)))} 天後恢復` : b.stop === 'full' ? `停工：倉庫的${d.out[0]}滿了` : b.stop === 'haul' ? '停工：門口堆滿了，等人來搬' : b.stop === 'input' ? '停工：倉庫有原料，等人送來' : GOODS[b.stop] ? `停工：倉庫沒有${b.stop}` : e < .99 ? `人手不足，只有 ${Math.round(e * 100)}% 產量` : b.site ? `正常生產，在${SITE[b.k][2]}多 ${Math.round(b.site * 100)}%` : '正常生產';
+      const w = L.nearest(s, b); t = `<p class="${b.off || b.stop || e < .99 ? 'dn' : 'up'}">${st}</p><div class="flow">${d.inp ? Object.keys(d.inp).map(g => `<div class="${s.st[g] < 1 ? 'bad' : ''}">${gi(g, 32)}${g} ${d.inp[g]}<small>庫存 ${n0(s.st[g])}</small></div>`).join('') + ic('arrow', 17) : ''}<div>${gi(d.out[0], 32)}${d.out[0]} ${d.out[1]}<small>庫存 ${n0(s.st[d.out[0]])}</small></div></div><p class="sum2">以上是每天的基本數量。需要 ${WORKERS} 名工人，薪資每天 ${Math.round(POP.upkeep[s.lv] * E.level(s).wage * 10) / 10} 金幣。</p><div class="kv"><span>門口等搬的${d.out[0]}</span><span class="${b.stop === 'haul' ? 'dn' : ''}">${n0(b.box || 0)} / ${n0(L.boxCap(b))}</span></div>${Object.keys(d.inp || {}).map(g => `<div class="kv"><span>門口的${g}</span><span class="${(b.inb?.[g] || 0) < d.inp[g] * .3 ? 'dn' : ''}">${n0(b.inb?.[g] || 0)}，可用 ${Math.round((b.inb?.[g] || 0) / d.inp[g] * 10) / 10} 天</span></div>`).join('')}<div class="kv"><span>最近的倉庫</span><span class="${w.len > 22 ? 'dn' : ''}">${depotName(w.d)}，走 ${Math.round(w.len)} 格</span></div><button class="btn alt" data-a="prio">${b.prio ? '取消優先搬運' : '優先搬運這裡'}</button><button class="btn alt" data-a="toggle">${b.off ? '恢復生產' : '暫停生產'}</button>`;
     }
     return head(b.k, `<div>${pic(b.k, b.id % 6).replace(/width="([\d.]+)" height="([\d.]+)"/, (_, w, h) => `width="${w * .6}" height="${h * .6}"`)}</div>`) + t + (b.fire > 0 ? '' : `<button class="btn ${sure === 'demo' ? 'red' : 'alt'}" data-a="demo">${sure === 'demo' ? '確定拆除？' + (no ? '不會退錢' : half) : '拆除'}</button>`);
   },
@@ -137,7 +146,7 @@ const SHEETS = {
     const r = E.rates(s), nd = E.NEEDS_BY_NAME[g], c = E.sellerOf(g, s), m = E.makerOf(g), k = r.make[g] - r.use[g], uses = Object.keys(BUILDINGS).filter(b => BUILDINGS[b].inp?.[g]), mats = Object.keys(BUILDINGS).filter(b => BUILDINGS[b].mat?.[g]), want = Object.keys(CITIES).filter(q => CITIES[q].wants[g]), from = Object.keys(CITIES).filter(q => CITIES[q].sells[g]);
     let a = ''; if (m && !E.unlocked(s, m)) a += `<p class="sum2">${m}要人口 ${BUILDINGS[m].pop} 人才開放。</p>`;
     if (m) a += `<button class="btn" data-a="goto" data-k="${m}">蓋${m}</button>`; if (c) a += `<button class="btn ${m ? 'alt' : ''}" data-a="gocity" data-c="${c}">${E.cityOpen(s, c) ? `派船到${c}買${g}` : `${c}要 ${CITIES[c].lv} 級港口才能去`}</button>`;
-    return head(g, gi(g, 34)) + flow(g) + `<div class="kv"><span>庫存</span><span>${n0(s.st[g])} / ${E.cap(s)}</span></div><div class="kv"><span>每天生產</span><span>${Math.round(r.make[g] * 10) / 10}</span></div><div class="kv"><span>每天消耗</span><span>${Math.round(r.use[g] * 10) / 10}</span></div><div class="kv"><span>每天增減</span><span class="${cls(k)}">${d1(k) || 0}</span></div>${nd ? `<div class="kv"><span>居民需要</span><span>${nd.from ? nd.from + ' 人起，' : ''}每 100 人每天 ${nd.use}${nd.basic ? '，缺了人口會減少' : '，缺了人口停止成長'}</span></div>` : ''}${uses.length ? `<div class="kv"><span>加工用途</span><span>${uses.join('、')}</span></div>` : ''}${mats.length && GOODS[g].cat === 'mat' ? `<div class="kv"><span>建造用途</span><span>${mats.length > 4 ? mats.slice(0, 3).join('、') + `等 ${mats.length} 種建築` : mats.join('、')}</span></div>` : ''}${PORTS.some(p => p?.mat?.[g]) ? '<div class="kv"><span>港口用途</span><span>升級港口</span></div>' : ''}${want.length ? `<h3>可以賣到</h3>${want.map(q => `<div class="kv"><span>${q}</span><span>${E.cityOpen(s, q) ? '收購價 ' + wantPrice(q, g) : CITIES[q].lv + ' 級港口開放'}</span></div>`).join('')}` : ''}${from.length ? `<h3>可以買自</h3>${from.map(q => `<div class="kv"><span>${q}</span><span>${E.cityOpen(s, q) ? '售價 ' + sellPrice(q, g) : CITIES[q].lv + ' 級港口開放'}</span></div>`).join('')}` : ''}` + a;
+    return head(g, gi(g, 34)) + flow(g) + `<div class="kv"><span>庫存</span><span>${n0(s.st[g])} / ${E.cap(s)}</span></div>${s.b.some(b => BUILDINGS[b.k].out?.[0] === g && b.box >= 1) ? `<div class="kv"><span>工坊門口等搬</span><span>${n0(s.b.reduce((n, b) => n + (BUILDINGS[b.k].out?.[0] === g ? b.box || 0 : 0), 0))}</span></div>` : ''}<div class="kv"><span>每天生產</span><span>${Math.round(r.make[g] * 10) / 10}</span></div><div class="kv"><span>每天消耗</span><span>${Math.round(r.use[g] * 10) / 10}</span></div><div class="kv"><span>每天增減</span><span class="${cls(k)}">${d1(k) || 0}</span></div>${nd ? `<div class="kv"><span>居民需要</span><span>${nd.from ? nd.from + ' 人起，' : ''}每 100 人每天 ${nd.use}${nd.basic ? '，缺了人口會減少' : '，缺了人口停止成長'}</span></div>` : ''}${uses.length ? `<div class="kv"><span>加工用途</span><span>${uses.join('、')}</span></div>` : ''}${mats.length && GOODS[g].cat === 'mat' ? `<div class="kv"><span>建造用途</span><span>${mats.length > 4 ? mats.slice(0, 3).join('、') + `等 ${mats.length} 種建築` : mats.join('、')}</span></div>` : ''}${PORTS.some(p => p?.mat?.[g]) ? '<div class="kv"><span>港口用途</span><span>升級港口</span></div>' : ''}${want.length ? `<h3>可以賣到</h3>${want.map(q => `<div class="kv"><span>${q}</span><span>${E.cityOpen(s, q) ? '收購價 ' + wantPrice(q, g) : CITIES[q].lv + ' 級港口開放'}</span></div>`).join('')}` : ''}${from.length ? `<h3>可以買自</h3>${from.map(q => `<div class="kv"><span>${q}</span><span>${E.cityOpen(s, q) ? '售價 ' + sellPrice(q, g) : CITIES[q].lv + ' 級港口開放'}</span></div>`).join('')}` : ''}` + a;
   },
   season() {
     const i = E.seasonIndex(s), q = SEASONS[i], w = WEATHER[E.weather(s)], left = Math.max(1, Math.ceil(YEAR.days - E.seasonDay(s))), next = SEASONS[(i + 1) % 4], days = E.winterStock(s), r = E.rates(s);
@@ -147,6 +156,17 @@ const SHEETS = {
   person({ i }) {
     const p = town.folk.list[i]; if (!p) return null; const h = s.b.find(b => b.id === p.home), job = s.b.find(b => b.id === p.job), q = h && E.homeComfort(s, h);
     return head(p.name, ic('worker', 34)) + `<p>${doing(s, p)}。</p>${says(s, p).map(([t, k, v]) => `<div class="say"><span>「${t}」</span>${k === 'good' ? `<button class="btn alt" data-a="good" data-g="${v}">${gi(v, 20)}看${v}</button>` : k === 'goto' ? `<button class="btn alt" data-a="goto" data-k="${v}">蓋${v}</button>` : ''}</div>`).join('')}<div class="kv"><span>工作</span><span>${job ? job.k + '工人' : '沒有固定工作'}</span></div>${q ? `<div class="kv"><span>住處</span><span class="${q.v >= .8 ? 'up' : q.v < .55 ? 'dn' : ''}">${h.k}，居住品質 ${Math.round(q.v * 100)}%</span></div>` : ''}`;
+  },
+  haul() {
+    const h = L.haulStats(s), far = s.b.filter(b => BUILDINGS[b.k].out && !E.idle(s, b)).map(b => [b, L.nearest(s, b)]).sort((a, b) => b[1].len - a[1].len).slice(0, 3), wait = s.b.filter(b => b.stop === 'haul' || b.stop === 'input'), low = h.need > h.have + 1;
+    return head('搬運', ic('cart', 34)) + `<p class="${low ? 'dn' : 'up'}">${low ? (h.have >= h.max ? '搬運工已經全部派出，還是搬不完。多蓋小倉庫或買手推車。' : '搬運工不夠，正在自動增加。') : '搬運工忙得過來。'}</p><div class="kv"><span>每天要搬</span><span>${n0(h.units)} 件</span></div><div class="kv"><span>每天能搬</span><span class="${low ? 'dn' : ''}">約 ${n0(h.can)} 件</span></div><div class="kv"><span>搬運工</span><span>${h.have} 名，最多 ${h.max} 名</span></div>${wait.length ? `<h3>停工等搬運</h3>${wait.slice(0, 4).map(b => `<button class="kv" style="width:100%" data-a="see" data-id="${b.id}"><span style="color:var(--ink)">${b.k}</span><span class="dn">${b.stop === 'haul' ? '門口堆滿了' : '原料還沒送到'} ›</span></button>`).join('')}` : ''}<h3>離倉庫最遠的工坊</h3>${far.map(([b, w]) => `<button class="kv" style="width:100%" data-a="see" data-id="${b.id}"><span style="color:var(--ink)">${b.k}</span><span>${Math.round(w.len)} 格 ›</span></button>`).join('')}<h3>倉庫</h3>${L.depots(s).map(d => `<button class="kv" style="width:100%" data-a="${d.port ? 'port' : 'see'}" data-id="${d.id}"><span style="color:var(--ink)">${d.k}</span><span>${L.menOf(s, d.id)} / ${L.seats(s, d)} 名${L.hasCart(s, d) ? '，有手推車' : ''} ›</span></button>`).join('')}<button class="btn" data-a="goto" data-k="小倉庫">${ic('box', 22)}蓋小倉庫${s.gift ? `（免費 ${s.gift} 座）` : ''}</button><p class="sum2">石板路可以讓搬運工走快 25%。</p>`;
+  },
+  hauling() {
+    return `<h2 style="text-align:center;font-size:23px;margin-bottom:8px">貨物要靠人搬了</h2>${[['cart', '搬運工把工坊的產品搬進倉庫，也把原料送過去'], ['box', '門口可以放 3 天份，堆滿或缺原料才會停工'], ['town', '工坊離倉庫越遠，搬得越慢。小倉庫可以縮短距離']].map(q => `<div class="kv left"><span>${ic(q[0], 28)}<span>${q[1]}</span></span></div>`).join('')}<p style="background:#fff5d6;border-radius:12px;padding:10px 12px;margin-top:12px">你的城鎮已經配好搬運工，另外送你兩座免費的小倉庫。</p><button class="btn" data-a="goto" data-k="小倉庫">現在蓋小倉庫</button><button class="btn alt" data-a="close">之後再蓋</button>`;
+  },
+  porter({ i }) {
+    const m = s.men[i]; if (!m) return null; const b = s.b.find(q => q.id === m.b), k = b?.k || '工坊', t = !m.b ? '在倉庫等工作。' : m.back ? (m.n ? `正把 ${m.n} 件${m.g}從${k}搬回${depotName(m.d)}。` : `正走回${depotName(m.d)}。`) : m.n ? `正把 ${m.n} 件${m.g}送到${k}。` : `正要去${k}搬${b ? BUILDINGS[b.k].out[0] : '貨'}。`;
+    return head('搬運工', ic('cart', 34)) + `<p style="font-size:17px">${t}</p><div class="kv"><span>所屬倉庫</span><span>${depotName(m.d)}</span></div>${m.b ? `<div class="kv"><span>這段路</span><span>${Math.round(m.L)} 格，已走 ${Math.min(100, Math.round(m.x / m.L * 100))}%</span></div>` : ''}${b ? `<button class="btn alt" data-a="see" data-id="${b.id}">看${b.k}</button>` : ''}<button class="btn alt" data-a="haul">看全城搬運</button>`;
   },
   people() {
     const r = E.rates(s), H = E.housing(s), p = popRate(), j = E.jobs(s), w = E.workers(s), next = NEEDS.find(n => s.pop < n.from);
@@ -172,7 +192,7 @@ const SHEETS = {
   port() {
     const q = PORTS[s.lv + 1], p = PORTS[s.lv]; let t = `<div class="kv"><span>倉庫</span><span>每種 ${p.cap} 件</span></div><div class="kv"><span>每艘船載貨</span><span>${p.cargo} 件</span></div><div class="kv"><span>船隻</span><span>${s.ships.length} / ${p.ships} 艘</span></div>`;
     if (q) { const l = E.lacking(s, q.cost, q.mat), o = s.pop >= q.pop - .5; t += `<h3>升到 ${s.lv + 1} 級</h3><p>倉庫每種 ${q.cap} 件。${q.note}。每座生產建築的薪資從 ${POP.upkeep[s.lv]} 變成 ${POP.upkeep[s.lv + 1]} 金幣。</p>${cost(q.cost, q.mat)}<button class="btn" data-a="upport" ${o && !l.length ? '' : 'disabled'}>${!o ? `人口 ${q.pop} 人後可以升級` : l.length ? lackText(l) : '升級港口'}</button>`; }
-    if (s.ships.length < p.ships) t += '<button class="btn alt" data-a="buyship">買一艘船</button>';
+    t += crew(0); if (s.ships.length < p.ships) t += '<button class="btn alt" data-a="buyship">買一艘船</button>';
     return head(`${s.lv} 級港口`, ic('sail', 30)) + t;
   },
   city({ c }) {
@@ -209,7 +229,7 @@ const SHEETS = {
     return `<h2 style="text-align:center;font-size:25px;margin-bottom:8px">海港商會</h2><p>把 20 人的小漁港，經營成 1000 人的城鎮。</p><div class="kv" style="padding:7px 0"><span>${ic('pop', 28)}蓋房屋讓人口成長，需要的商品也會變多</span></div><div class="kv" style="padding:7px 0"><span>${ic('box', 28)}缺少食物或衣服，人口會慢慢減少</span></div><div class="kv" style="padding:7px 0"><span>${ic('sail', 28)}派船賣貨賺錢，買回自己做不出來的東西</span></div>${inst ? '' : '<p style="background:#fff5d6;border-radius:12px;padding:10px 12px;margin-top:12px">用 iPhone 玩：先按 Safari 的「分享」，選「加入主畫面」，再從主畫面打開。主畫面的存檔和 Safari 是分開的，所以先加入再開始玩。</p>'}<button class="btn" data-a="start">開始經營</button><button class="btn alt" data-a="setup">選地圖、難度或劇本</button>`;
   },
   settings() {
-    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><h3>三個存檔</h3><button class="btn alt" data-a="slots">切換海港或重新開始</button><p class="sum2" style="text-align:center">試玩版 1.2.2</p>`;
+    return head('設定', ic('gear', 28)) + `<div class="kv" style="min-height:52px"><span>基本需求缺貨時自動暫停</span><button class="btn alt" style="width:76px;margin:0;min-height:44px" data-a="autopause">${opt.autoPause ? '開啟' : '關閉'}</button></div><div class="kv" style="min-height:44px"><span>自動存檔</span><span class="${saveOk ? '' : 'dn'}">${saveOk ? '每 5 秒，離開時也會存' : '這台裝置無法存檔'}</span></div><h3>備份存檔</h3><p class="sum2">複製這段文字並貼到備忘錄。換手機或重新安裝後，貼回來就能繼續。</p><textarea id="code" spellcheck="false" autocomplete="off" aria-label="存檔文字">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="two"><button class="btn alt" data-a="copy">複製</button><button class="btn alt" data-a="import">${sure === 'import' ? '確定取代目前進度？' : '用上面的文字讀檔'}</button></div><h3>三個存檔</h3><button class="btn alt" data-a="slots">切換海港或重新開始</button><p class="sum2" style="text-align:center">試玩版 1.3</p>`;
   },
   end() { return head('1000 人的海港', ic('happy', 34)) + `<p>第 ${n0(s.day + 1)} 天，你的小漁港成為 1000 人的城鎮。貿易總收支 ${n0(s.stat.earned)} 金幣，共 ${s.stat.trips} 趟航行。</p><p>可以繼續經營，也可以換地圖和難度再玩一局，或挑戰特殊建築、成就，或讓五座城鎮都成長到最大。</p><h3>最快到 1000 人</h3>${(store.get(REC) || []).slice(0, 5).map(r => `<div class="kv"><span>第 ${r.day} 天</span><span>${r.cfg}</span></div>`).join('')}<button class="btn" data-a="close">繼續經營</button><button class="btn alt" data-a="slots">開新的海港</button>`; },
   slots() {
@@ -224,7 +244,7 @@ const SHEETS = {
   },
 };
 const FROZEN = ['result', 'settings', 'intro', 'end', 'setup', 'slots']; // 開著的時候不重畫，避免打字被清掉
-function openSheet(k, a = {}) { sheet = { k, ...a }; if (k !== 'person') town.follow = null; if (k !== 'road') town.road = null; sure = null; $('sheet')._h = null; $('sheet').hidden = false; drawSheet(true); $('sheet').scrollTop = 0; $('sheet').style.animation = 'none'; void $('sheet').offsetWidth; $('sheet').style.animation = ''; }
+function openSheet(k, a = {}) { sheet = { k, ...a }; if (k !== 'person' && k !== 'porter') town.follow = null; if (k !== 'road') town.road = null; sure = null; $('sheet')._h = null; $('sheet').hidden = false; drawSheet(true); $('sheet').scrollTop = 0; $('sheet').style.animation = 'none'; void $('sheet').offsetWidth; $('sheet').style.animation = ''; }
 function drawSheet(force) {
   const el = $('sheet'); if (!sheet) { el.hidden = true; $('shade').hidden = true; el._h = null; return; }
   if (!force && FROZEN.includes(sheet.k)) return; const h = SHEETS[sheet.k](sheet); if (h === null) return closeSheet();
@@ -267,10 +287,13 @@ const ACT = {
   cancel() { town.ghost = null; openSheet('build'); draw(); },
   put() {
     const G = town.ghost; if (!E.place(s, G.k, G.c, G.r)) return toast('bell', '還不能蓋：' + (lackText(E.lacking(s, BUILDINGS[G.k].cost, BUILDINGS[G.k].mat)) || '位置不對'), true);
-    toast('ok', `蓋好${G.k}了`); const d = BUILDINGS[G.k]; if (E.canPay(s, d.cost, d.mat) && (d.house || d.deco) && E.findSpot(s, G.k, G.c, G.r)) startPlace(G.k, [(G.c + d.w / 2) * T, (G.r + d.h / 2) * T]); else { town.ghost = null; goTab('town'); } save();
+    toast('ok', `蓋好${G.k}了`); const d = BUILDINGS[G.k]; if ((E.isGift(s, G.k) || (E.canPay(s, d.cost, d.mat) && (d.house || d.deco))) && E.findSpot(s, G.k, G.c, G.r)) startPlace(G.k, [(G.c + d.w / 2) * T, (G.r + d.h / 2) * T]); else { town.ghost = null; goTab('town'); } save();
   },
-  goto(d) { bt = BUILDINGS[d.k].tab; if (E.unlocked(s, d.k)) { tab = 'build'; startPlace(d.k, [13.5 * T, 20 * T]); } else { tab = 'build'; openSheet('build'); toast('pop', `人口 ${BUILDINGS[d.k].pop} 人後開放${d.k}`); draw(); } },
+  goto(d) { town.sel = null; bt = BUILDINGS[d.k].tab; if (E.unlocked(s, d.k)) { tab = 'build'; startPlace(d.k, [13.5 * T, 20 * T]); } else { tab = 'build'; openSheet('build'); toast('pop', `人口 ${BUILDINGS[d.k].pop} 人後開放${d.k}`); draw(); } },
   gocity(d) { if (!E.cityOpen(s, d.c)) { goTab('sea'); return openSheet('port'); } const i = s.ships.findIndex(h => !h.city && !h.rep); goTab('sea'); if (i < 0) return toast('sail', '船都出航了，等船回來再安排'); openRoute(i, d.c); },
+  haul: () => openSheet('haul'), prio() { const b = s.b.find(q => q.id === sheet.id); b.prio = b.prio ? 0 : 1; toast('cart', b.prio ? `${b.k}會優先搬運` : '取消優先'); draw(); },
+  crew(d) { L.setCrew(s, +d.id, d.n === 'auto' ? null : +d.n); drawSheet(true); }, cart(d) { if (L.buyCart(s, +d.id)) { toast('cart', '有手推車了，一次可以搬更多'); save(); } draw(); },
+  see(d) { const b = s.b.find(q => q.id === +d.id); if (!b) return; tab = 'town'; town.sel = b.id; town.pad = { top: 0, bottom: 380 }; town.focus((b.c + 1) * T, (b.r + 1) * T); openSheet('info', { id: b.id }); draw(); },
   toggle() { const b = s.b.find(q => q.id === sheet.id); b.off = !b.off; if (!b.off) b.stop = null; draw(); }, upgrade() { if (E.upgradeHouse(s, sheet.id)) { toast('ok', '升級成磚屋了'); save(); } draw(); },
   demo() { if (!demoTap('demo')) return; E.demolish(s, sheet.id); toast('ok', '已拆除'); closeSheet(); save(); },
   upport() { if (E.upgradePort(s)) { toast('flag', `港口升到 ${s.lv} 級`); town.dirty = true; save(); } sheet = null; draw(); }, buyship: () => openSheet('shipyard', { i: -1 }), captain: d => openSheet('captain', { i: +d.i }), refit: d => openSheet('shipyard', { i: +d.i }), escort() { plan.esc = !plan.esc; drawSheet(); },
@@ -312,7 +335,7 @@ town.attach({
   tap(x, y) {
     if (town.ghost) { const d = BUILDINGS[town.ghost.k]; Object.assign(town.ghost, clampSpot(d, Math.round(x / T - d.w / 2), Math.round(y / T - d.h / 2))); return drawSheet(); }
     const rd = E.ROADS.find(q => x / T >= q.c && x / T < q.c + q.w && y / T >= q.r && y / T < q.r + q.h); if (sheet?.k === 'road') return rd ? ACT.road({ id: rd.id }) : closeSheet();
-    if (tab === 'build') return goTab('town'); const b = town.hit(s, x, y), man = town.folk.hit(x, y, b ? 7 : Math.max(12, 20 / town.view.z)); if (man) { openSheet('person', { i: man.i }); town.follow = man; town.pad = { top: 60, bottom: 330 }; return; } if (b === 'port') return openSheet('port'); if (b) { town.sel = b.id; openSheet('info', { id: b.id }); town.pad = { top: 0, bottom: 260 }; town.focus((b.c + 1) * T, (b.r + 1) * T); } else if (rd && !s.road[rd.id] && s.pop >= PAVE.pop) ACT.road({ id: rd.id });
+    if (tab === 'build') return goTab('town'); const b = town.hit(s, x, y), man = town.folk.hit(x, y, b ? 7 : Math.max(12, 20 / town.view.z)); const mv = town.hitPorter(x, y, b ? 8 : Math.max(13, 22 / town.view.z)); if (mv) { openSheet('porter', { i: mv.i }); town.follow = mv; town.pad = { top: 60, bottom: 330 }; return; } if (man) { openSheet('person', { i: man.i }); town.follow = man; town.pad = { top: 60, bottom: 330 }; return; } if (b === 'port') return openSheet('port'); if (b) { town.sel = b.id; openSheet('info', { id: b.id }); town.pad = { top: 0, bottom: 260 }; town.focus((b.c + 1) * T, (b.r + 1) * T); } else if (rd && !s.road[rd.id] && s.pop >= PAVE.pop) ACT.road({ id: rd.id });
   },
   ghost(c, r) { Object.assign(town.ghost, clampSpot(BUILDINGS[town.ghost.k], c, r)); drawSheet(); },
 });
@@ -347,6 +370,9 @@ function onEvent(e) {
   else if (e.e === 'out') { if (e.basic && opt.autoPause && speed && !town.ghost && (!sheet || sheet.k === 'build')) { speed = 0; tab = 'town'; openSheet('short', { g: e.g }); } else toast(GOODS[e.g].icon, `${e.g}用完了`, true); }
 }
 function warn() { // 新需求出現之前先提醒
+  if (s.gift && !s.told && !sheet && !town.ghost && tab === 'town') { s.told = 1; speed = 0; openSheet('hauling'); }
+  if (!s.told && s.day > 0 && s.day > 0.3 && speed) { s.told = 1; toast('cart', '戴黃帽的搬運工會把產品搬進倉庫。工坊離倉庫越遠，搬得越慢'); }
+  { const h = L.haulStats(s), id = 'haul'; if (h.have >= h.max && h.need > h.max + 1 && s.b.some(b => b.stop === 'haul' || b.stop === 'input')) { if (!warned.has(id)) { warned.add(id); toast('cart', '搬運工忙不過來，工坊開始停工。蓋小倉庫或買手推車', true); } } else if (h.need <= h.max) warned.delete(id); }
   if (!opt.folk && speed && s.day > 1) { opt.folk = true; store.set(OPT, opt); toast('worker', '點一下路上的居民，可以知道他們在做什麼、缺什麼'); }
   const n = NEEDS.find(q => q.from > s.pop); if (n && s.pop > n.from * .82 && !warned.has(n.g)) { warned.add(n.g); if (s.st[n.g] < 10) toast(GOODS[n.g].icon, `${n.from} 人時會開始需要${n.g}，先準備`); }
   const f = COMFORT.needs.find(q => s.pop >= q.from && !E.has(s, q.k)); if (f && !warned.has(f.k)) { warned.add(f.k); toast('heart', `居民希望住宅附近有${f.k}，在「建造」的「生活」裡`); }
@@ -355,7 +381,7 @@ function warn() { // 新需求出現之前先提醒
 }
 function save() { if (!wiped) saveOk = store.set(KEYS[opt.slot], s); }
 /** 換成另一局 */
-function openGame(g) { s = g; for (const e of $('toasts').querySelectorAll('div')) e.remove(); warned.clear(); speed = 0; acc = 0; sheet = null; town.ghost = null; town.view.x = 13.5 * T; town.view.y = 24 * T; town.clamp(); town.folk.reset(); town.setLand(s); goTab('town'); save(); }
+function openGame(g) { s = g; for (const e of $('toasts').querySelectorAll('div')) e.remove(); warned.clear(); speed = 0; acc = 0; sheet = null; town.ghost = null; town.view.x = 13.5 * T; town.view.y = 24 * T; town.clamp(); town.folk.reset(); town.paths.clear(); town.men = []; town.setLand(s); goTab('town'); save(); }
 let prev = 0, ui = 0, sv = 0, acc = 0, waiting = null, updating = false, restarted = false, crashed = false;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.25, (now - prev) / 1000); prev = now; if (document.hidden) return;
@@ -364,7 +390,7 @@ function frame(now) {
     if (run) {
       acc += dt * SPEEDS[speed] / DAY_SECONDS; while (acc >= .02) { acc -= .02; const ev = E.step(s, .02); ev.forEach(onEvent); if (!speed) { acc = 0; break; } } town.clock += dt * Math.min(3, SPEEDS[speed]);
     }
-    if (tab === 'town' || tab === 'build') { const mv = town.glide() || town.go; if (run || mv || town.dirty || now - (town.at || 0) > 60) { town.draw(s, now, h => (h.city ? CITIES[h.city].days : 1)); town.at = now; town.dirty = false; } }
+    if (tab === 'town' || tab === 'build') { const mv = town.glide() || town.go; if (run || mv || town.dirty || now - (town.at || 0) > 60) { town.draw(s, now, h => (h.city ? CITIES[h.city].days : 1), run ? acc : 0); town.at = now; town.dirty = false; } }
     if (now - ui > 250 && !down) { ui = now; warn(); draw(); } if (now - sv > 5000) { sv = now; save(); }
   } catch (e) { if (!crashed) { crashed = true; console.error(e); toast('bell', '發生錯誤，請關掉遊戲再打開', true); } }
 }

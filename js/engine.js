@@ -1,12 +1,13 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
 import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIPS, SHIP_NAMES, CAPTAINS, CAPTAIN_DAYS, SKILLS, SKILL_MAX, PIRATES, CITIES, CITY, MAP, STARTS, LEVELS, LANDS, SITE, LAKE_VIEW, CHAPTERS, MAX_POP, PRICE, EVENTS, EVENT_RULES, ORDER_RULES, ACHIEVEMENTS, COMFORT, YEAR, SEASONS, WEATHER, DISASTER, BEAUTY, PAVE, SCENES } from './data.js';
 
+import { haul, setup, stock, clear, paidMen, manPay, depots, nearest, boxCap } from './haul.js';
 export const names = Object.keys(GOODS);
 
 export const DEFAULTS = { level: '普通', start: '漁村', land: '平原', market: '固定' };
 export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, options = {}) {
   const cfg = { ...DEFAULTS, land_seed: seed, ...options }, first = STARTS[cfg.start];
-  const s = { v: 1, cfg, day: 0, yr0: 0, sea: 0, cold: 0, road: {}, gold: first.gold + LEVELS[cfg.level].gold, pop: 20, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0, winters: 0, saved: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
+  const s = { v: 1, cfg, day: 0, yr0: 0, sea: 0, cold: 0, road: {}, men: [], crew: {}, cart: 0, gift: 0, nextCrew: 0, gold: first.gold + LEVELS[cfg.level].gold, pop: 20, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, seed, done: {}, ch: 0, ev: [], nextEv: EVENT_RULES.first, orders: [], nextOrd: ORDER_RULES.first, over: {}, stat: { trips: 0, earned: 0, orders: 0, visited: {}, best: 0, outs: 0, streak: 0, events: 0, cured: 0, chased: 0, winters: 0, saved: 0 }, ach: {}, sat: 1, comfort: 1, miss: [] };
   for (const g of names) s.st[g] = first.st[g] || 0;
   for (const c in CITIES) {
     const d = CITIES[c], q = s.city[c] = { pop: d.pop, s: {}, t: {}, share: 0.5, px: {} };
@@ -17,14 +18,14 @@ export function newGame(seed = Math.floor(Math.random() * 2147483646) + 1, optio
   for (let i = 0; i < first.ships; i++) s.ships.push(newShip(i));
   if (cfg.scene) return setScene(s, SCENES[cfg.scene]);
   for (const [k, c, r] of first.b) place(s, k, c, r, true);
-  return s;
+  setup(s); return s;
 }
 function setScene(s, q) {
   s.gold = q.gold; s.pop = q.pop; s.lv = q.lv; s.yr0 = -(q.yr || 0); s.sea = seasonIndex(s); s.ships = []; for (let i = 0; i < q.ships; i++) s.ships.push(newShip(i)); for (const g of names) s.st[g] = q.st[g] || 0;
   for (const need of NEEDS) if (s.pop >= need.from) s.over[need.g] = 1;
   for (const [k, n] of [...q.b].sort((a, b) => !!BUILDINGS[b[0]].house - !!BUILDINGS[a[0]].house)) for (let i = 0; i < n; i++) { const p = findSpot(s, k, 13, 21); if (p) place(s, k, p.c, p.r, true); }
   for (let i = 0; i < (q.ruin || 0); i++) { const a = s.b.filter(burnable); a[(i * 5) % a.length].ruin = 1; }
-  s.comfort = comfort(s); return s;
+  s.comfort = comfort(s); setup(s); return s;
 }
 /** 正在進行的劇本；過關後選擇自由經營就沒有了 */
 export const scene = s => (s.cfg.scene && !s.free ? SCENES[s.cfg.scene] : null);
@@ -84,10 +85,10 @@ export const active = (s, k) => s.ev.some(e => e.k === k);
 /** 附近有沒有某種設施 */
 export const covered = (s, b, k) => s.b.some(q => q.k === k && dist(q, b) <= BUILDINGS[k].serve);
 /** 現在不能使用的建築：休耕、失火或燒毀 */
-const idle = (s, b) => b.ruin || b.fire > 0 || resting(s, b);
+export const idle = (s, b) => b.ruin || b.fire > 0 || resting(s, b);
 /** 生病的住宅占全城幾成 */
 export function sickShare(s) { let n = 0, a = 0; for (const b of s.b) { const h = BUILDINGS[b.k].house; if (h) { a += h; if (b.sick > 0) n += h; } } return a ? n / a : 0; }
-const makeRate = (s, b) => { const k = b.k, farm = YEAR.farms.includes(k); return (1 + (b.site ??= siteBonus(s, b))) * (farm ? season(s).farm : 1) * (WEATHER[weather(s)].rate[k] || 1) * (farm && active(s, 'harvest') ? 1.6 : farm && active(s, 'drought') ? DISASTER.dry[covered(s, b, '水井') ? 'well' : 'alone'] : k === '漁寮' && active(s, 'storm') ? 0.5 : 1); };
+export const makeRate = (s, b) => { const k = b.k, farm = YEAR.farms.includes(k); return (1 + (b.site ??= siteBonus(s, b))) * (farm ? season(s).farm : 1) * (WEATHER[weather(s)].rate[k] || 1) * (farm && active(s, 'harvest') ? 1.6 : farm && active(s, 'drought') ? DISASTER.dry[covered(s, b, '水井') ? 'well' : 'alone'] : k === '漁寮' && active(s, 'storm') ? 0.5 : 1); };
 export const useRate = (s, g) => ((g === '麵包' || g === '啤酒') && active(s, 'feast') ? 2 : 1) * (season(s).use[g] || 1);
 const cityEvent = (s, c, g, k) => s.ev.some(e => e.k === k && e.c === c && e.g === g);
 export const has = (s, k) => s.b.some(b => b.k === k);
@@ -137,12 +138,12 @@ export const pirateRisk = (s, c, h) => (s.pop < PIRATES.pop ? 0 : Math.min(0.9, 
 export const escortCost = c => PIRATES.escort[0] + PIRATES.escort[1] * CITIES[c].days;
 export const count = (s, k) => s.b.reduce((n, b) => n + (b.k === k), 0);
 export const housing = s => Math.min(MAX_POP, s.b.reduce((n, b) => n + (b.ruin ? 0 : BUILDINGS[b.k].house || 0), 0));
-export const jobs = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off && !idle(s, b) ? WORKERS : 0), 0);
+export const jobs = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off && !idle(s, b) ? WORKERS : 0), 0) + paidMen(s);
 const staff = s => POP.workers * (has(s, '醫院') ? 1 : 1 - 0.5 * sickShare(s));
 export const workers = s => Math.floor(s.pop * staff(s));
 export const efficiency = s => Math.min(1, s.pop * staff(s) / Math.max(1, jobs(s)));
 export const taxes = s => POP.tax * s.pop * mood(s) * 1.1 * (has(s, '大教堂') ? 1.25 : 1);
-export const wages = s => level(s).wage * s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off && !idle(s, b) ? POP.upkeep[s.lv] : 0), 0);
+export const wages = s => level(s).wage * (paidMen(s) * manPay * POP.upkeep[s.lv] + s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off && !idle(s, b) ? POP.upkeep[s.lv] : 0), 0));
 export const activeNeeds = s => NEEDS.filter(n => s.pop >= n.from);
 
 /** 理論上的每天產量與消耗，給畫面顯示用 */
@@ -152,7 +153,7 @@ export function rates(s) {
   for (const b of s.b) {
     const d = BUILDINGS[b.k];
     if (!d.out || b.off || idle(s, b)) continue;
-    const r = b.stop && b.stop !== 'full' ? 0 : e;
+    const r = b.stop === 'full' ? e : e * (b.run ?? 1); // run：最近一天實際的產能
     make[d.out[0]] += d.out[1] * r * makeRate(s, b);
     for (const g in d.inp) use[g] += d.inp[g] * r;
   }
@@ -166,7 +167,7 @@ export function lacking(s, cost, mat = {}) {
   for (const g in mat) if (s.st[g] < mat[g]) a.push(g);
   return a;
 }
-function pay(s, cost, mat = {}) { s.gold -= cost; for (const g in mat) s.st[g] -= mat[g]; }
+export function pay(s, cost, mat = {}) { s.gold -= cost; for (const g in mat) s.st[g] -= mat[g]; }
 
 // ---------- 建造 ----------
 export const isRoad = (c, r) => MAP.roadCols.includes(c) || MAP.roadRows.includes(r);
@@ -190,6 +191,8 @@ export function findSpot(s, k, c0, r0) {
   if (d.house) extra = (c, r) => 12 * (1 - homeComfort(s, { k, c, r }).v); // 住宅選品質好的地方
   else if (R) extra = (c, r) => 4 * homes.filter(b => dist(b, { k, c, r }) <= R).length; // 工坊避開住宅
   else if (d.serve || d.garden || d.deco) { const range = d.serve || d.garden || d.range, left = homes.filter(h => !s.b.some(b => b.k === k && dist(b, h) <= range)); extra = (c, r) => -5 * left.filter(b => dist(b, { k, c, r }) <= range).length; } // 設施盡量涵蓋還沒有的住宅
+  if (d.out) { const D = depots(s), e = extra || (() => 0); extra = (c, r) => e(c, r) + 0.35 * Math.min(...D.map(q => Math.abs((q.port ? 14 : q.c + 1) - c - d.w / 2) + Math.abs((q.port ? 29 : q.r + 1) - r - d.h / 2))); } // 工坊靠近倉庫
+  if (d.depot) { const a = s.b.filter(b => BUILDINGS[b.k].out).map(b => [b, nearest(s, b).len]); extra = (c, r) => -0.35 * a.reduce((n, [b, len]) => n + Math.max(0, len - 1.3 * dist(b, { k, c, r }) - 1), 0); } // 小倉庫蓋在省最多路的地方
   if (SITE[k] && !extra) { extra = (c, r) => (siteBonus(s, { k, c, r }) ? -6 : 0); } else if (SITE[k]) { const e = extra; extra = (c, r) => e(c, r) - (siteBonus(s, { k, c, r }) ? 6 : 0); } // 優先用有加成的地形
   for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) {
     if (!fits(s, k, c, r, o)) continue;
@@ -200,12 +203,13 @@ export function findSpot(s, k, c0, r0) {
   }
   return best;
 }
-export const unlocked = (s, k) => s.pop >= BUILDINGS[k].pop - 0.5 || count(s, k) > 0;
+export const isGift = (s, k) => k === '小倉庫' && s.gift > 0;
+export const unlocked = (s, k) => isGift(s, k) || s.pop >= BUILDINGS[k].pop - 0.5 || count(s, k) > 0;
 export function place(s, k, c, r, free) {
   const d = BUILDINGS[k];
   if (!fits(s, k, c, r) || (d.mark && has(s, k))) return false;
-  if (!free) { if (d.upgradeOf || !unlocked(s, k) || !canPay(s, d.cost, d.mat)) return false; pay(s, d.cost, d.mat); }
-  s.b.push({ id: s.nid++, k, c, r }); s.comfort = comfort(s); return true;
+  if (isGift(s, k)) s.gift--; else if (!free) { if (d.upgradeOf || !unlocked(s, k) || !canPay(s, d.cost, d.mat)) return false; pay(s, d.cost, d.mat); }
+  const b = { id: s.nid++, k, c, r }; if (d.out) stock(b, 0); if (d.depot) s.nextCrew = 0; s.b.push(b); s.comfort = comfort(s); return true;
 }
 export function upgradeHouse(s, id) {
   const d = BUILDINGS.磚屋, b = s.b.find(x => id ? x.id === id : x.k === '木屋' && !x.ruin && !(x.fire > 0));
@@ -217,6 +221,7 @@ export function demolish(s, id) {
   const d = BUILDINGS[s.b[i].k], back = !s.b[i].ruin;
   if (back) s.gold += Math.floor(d.cost / 2);
   if (back) for (const g in d.mat) s.st[g] = Math.min(cap(s), s.st[g] + Math.floor(d.mat[g] / 2));
+  if (back) clear(s, s.b[i]); if (d.depot) s.nextCrew = 0;
   s.b.splice(i, 1); s.comfort = comfort(s); return true;
 }
 export function upgradePort(s) {
@@ -411,7 +416,7 @@ function disasters(s, dt, ev) {
       const st = covered(s, b, '消防站'), well = covered(s, b, '水井');
       b.wet = (b.wet || 0) + (D.none + (well ? D.well : 0) + (st ? D.station : 0) + (wet ? D.rain : 0)) * dt; b.fire += F.burn * (well || st ? 0.5 : 1) * dt;
       if (b.wet >= 1) { b.fire = b.wet = 0; continue; }
-      if (b.fire >= 1) { b.fire = b.wet = b.sick = 0; b.ruin = 1; fire.lost++; ev.push({ e: 'burnt', k: b.k, id: b.id }); }
+      if (b.fire >= 1) { b.fire = b.wet = b.sick = 0; b.ruin = 1; b.box = 0; b.inb = {}; fire.lost++; ev.push({ e: 'burnt', k: b.k, id: b.id }); }
       if (fire.n < F.most) for (const q of s.b) if (burnable(q) && gap(box(b), box(q)) <= 1 && rnd(s) < F.spread * (q.k === '磚屋' ? 0.5 : 1) * (covered(s, q, '消防站') ? 0.15 : 1) * dt) { q.fire = 0.01; q.wet = 0; fire.n++; if (fire.n >= F.most) break; }
     }
     if (!burning(s).length) { s.ev = s.ev.filter(e => e !== fire); if (!fire.lost) s.stat.saved++; ev.push({ ...fire, e: 'eventEnd' }); }
@@ -464,12 +469,13 @@ export function step(s, dt) {
     const d = BUILDINGS[k], g = d.out[0], r = d.out[1] * makeRate(s, b);
     if (b.off) { b.stop = 'off'; continue; }
     if (idle(s, b)) { b.stop = b.ruin ? 'ruin' : b.fire > 0 ? 'fire' : 'winter'; continue; }
-    let f = e * dt, why = null; const room = (C - s.st[g]) / r;
-    if (room <= 1e-6) { f = 0; why = 'full'; } else f = Math.min(f, room);
-    if (f > 0) for (const i in d.inp) { const m = s.st[i] / d.inp[i]; if (m < f * 0.2) why = i; f = Math.min(f, m); }
-    if (f > 0) { for (const i in d.inp) s.st[i] = Math.max(0, s.st[i] - d.inp[i] * f); s.st[g] += r * f; }
-    b.stop = why;
+    let f = e * dt, why = null; const most = boxCap(b), room = (most - (b.box ??= 0)) / r; b.inb ??= {};
+    if (room <= 1e-6) { f = 0; why = s.st[g] >= C - 1 ? 'full' : 'haul'; } else f = Math.min(f, room);
+    if (f > 0) for (const i in d.inp) { const m = (b.inb[i] || 0) / d.inp[i]; if (m < f * 0.2) why = s.st[i] < 1 ? i : 'input'; f = Math.min(f, m); }
+    if (f > 0) { for (const i in d.inp) b.inb[i] = Math.max(0, b.inb[i] - d.inp[i] * f); b.box += r * f; }
+    b.stop = why; if (why !== 'full' && e > 0) b.run = (b.run ?? 1) + (f / (e * dt) - (b.run ?? 1)) * Math.min(1, dt);
   }
+  haul(s, dt);
   // 居民
   const act = activeNeeds(s), miss = []; s.srv ??= {};
   for (const n of act) {
@@ -477,7 +483,8 @@ export function step(s, dt) {
     const v = s.srv[n.g] = (s.srv[n.g] ?? 1) + ((y / x) - (s.srv[n.g] ?? 1)) * Math.min(1, dt * 2); // 半天左右的平均
     if (v < POP.servedOk) miss.push(n.g);
   }
-  for (const g of miss) if (!s.miss.includes(g)) { const basic = !!NEEDS.find(n => n.g === g).basic; if (basic) { s.stat.outs++; s.cold = 1; } ev.push({ e: 'out', g, basic }); }
+  for (const g of miss) if (!s.miss.includes(g) && s.day - ((s.low ??= {})[g] ?? -9) > 3) { const basic = !!NEEDS.find(n => n.g === g).basic; if (basic) { s.stat.outs++; s.cold = 1; } ev.push({ e: 'out', g, basic }); }
+  for (const g of miss) (s.low ??= {})[g] = s.day; // 三天內重複缺貨只提醒一次
   s.miss = miss; s.sat = 1 - miss.length / act.length;
   const H = housing(s), bad = miss.some(g => NEEDS.find(n => n.g === g).basic), before = s.pop;
   if (bad || s.pop > H) s.pop = Math.max(POP.min, s.pop * (1 - POP.shrink * level(s).shrink * dt));
@@ -517,7 +524,7 @@ export function load(o) {
   if (!PORTS[s.lv] || s.b.some(b => !BUILDINGS[b.k])) return null;
   if (s.ships.some(h => h.k && !SHIPS[h.k])) return null;
   s.ships = s.ships.map((h, i) => ({ ...newShip(i), ...h }));
-  s.comfort = comfort(s);
+  s.comfort = comfort(s); if (!Array.isArray(o.men)) { setup(s); s.gift = 2; } // 還沒有搬運的舊存檔：門口放滿原料，送兩座小倉庫
   for (const g of names) if (!(s.st[g] >= 0)) s.st[g] = 0;
   return s;
 }
