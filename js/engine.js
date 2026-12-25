@@ -1,8 +1,7 @@
 // 遊戲規則。不碰畫面，所以可以在 Node 裡測試與模擬。
-import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIP_COST, SHIP_NAMES, CITIES, CITY, MAP, START, MISSIONS, MAX_POP } from './data.js';
+import { GOODS, NEEDS, POP, BUILDINGS, WORKERS, PORTS, SHIP_COST, SHIP_NAMES, CITIES, CITY, MAP, START, MISSIONS, MAX_POP, PRICE } from './data.js';
 
 export const names = Object.keys(GOODS);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function newGame() {
   const s = { v: 1, day: 0, gold: START.gold, pop: START.pop, lv: 1, st: {}, b: [], nid: 1, ships: [], city: {}, mission: 0, over: {}, stat: { trips: 0, earned: 0 }, sat: 1, miss: [] };
@@ -27,7 +26,7 @@ export const jobs = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off 
 export const workers = s => Math.floor(s.pop * POP.workers);
 export const efficiency = s => Math.min(1, s.pop * POP.workers / Math.max(1, jobs(s)));
 export const taxes = s => POP.tax * s.pop * s.sat;
-export const wages = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off ? POP.upkeep : 0), 0);
+export const wages = s => s.b.reduce((n, b) => n + (BUILDINGS[b.k].out && !b.off ? POP.upkeep[s.lv] : 0), 0);
 export const activeNeeds = s => NEEDS.filter(n => s.pop >= n.from);
 
 /** 理論上的每天產量與消耗，給畫面顯示用 */
@@ -114,14 +113,17 @@ const sellCap = (s, c, g) => CITIES[c].sells[g][0] * s.city[c].pop / 100 * CITY.
 /** 城市收購 n 件的總價。庫存越多，出價越低 */
 export function sellValue(s, c, g, n) {
   const base = CITIES[c].wants[g][1], m = wantCap(s, c, g); let q = s.city[c].s[g], v = 0;
-  for (let i = 0; i < n; i++, q++) v += base * clamp(1.35 - 0.7 * q / m, 0.3, 1.35);
+  for (let i = 0; i < n; i++, q++) v += base * PRICE.want(q / m);
   return v;
 }
 export function buyCost(s, c, g, n) {
   const base = CITIES[c].sells[g][1], m = sellCap(s, c, g); let q = s.city[c].t[g], v = 0;
-  for (let i = 0; i < n; i++, q--) v += base * clamp(1.4 - 0.4 * q / m, 1, 1.4);
+  for (let i = 0; i < n; i++, q--) v += base * PRICE.sell(q / m);
   return v;
 }
+/** 現在的價格倍率，1 是平常價 */
+export const wantRate = (s, c, g) => PRICE.want(s.city[c].s[g] / wantCap(s, c, g));
+export const sellRate = (s, c, g) => PRICE.sell(s.city[c].t[g] / sellCap(s, c, g));
 export const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 export const cityOpen = (s, c) => s.lv >= CITIES[c].lv;
 
@@ -154,7 +156,8 @@ export function suggest(s, c, ship) {
   }
   for (const g in taken) sell[g] = taken[g];
   let rev = 0; for (const g in sell) rev += sellValue(s, c, g, sell[g]);
-  let bud = (s.gold + rev) * 0.8; sp = max;
+  let bud = s.gold * 0.5 + rev * 0.6; // 留一些錢蓋房子和發薪資
+  sp = max;
   const lack = Object.keys(d.sells).map(g => {
     const need = reserve(s, g, r) * (r.make[g] >= r.use[g] && r.use[g] > 0 ? 0.5 : 2);
     return [g, Math.floor(Math.min(need, cap(s)) - s.st[g] - incoming(s, g, ship)), need];
@@ -266,7 +269,8 @@ export function step(s, dt) {
 /** 讀檔時補上新版欄位；壞掉的存檔回傳 null */
 export function load(o) {
   if (!o || o.v !== 1 || !Array.isArray(o.b) || !Array.isArray(o.ships) || !(o.pop > 0) || !(o.gold >= 0)) return null;
-  const s = { ...newGame(), ...o };
+  const n = newGame(), s = { ...n, ...o, city: { ...n.city } };
+  for (const c in n.city) { const q = o.city?.[c]; if (q?.pop > 0) s.city[c] = { ...n.city[c], ...q, s: { ...n.city[c].s, ...q.s }, t: { ...n.city[c].t, ...q.t } }; }
   if (!PORTS[s.lv] || s.b.some(b => !BUILDINGS[b.k])) return null;
   for (const g of names) if (!(s.st[g] >= 0)) s.st[g] = 0;
   return s;
@@ -274,5 +278,5 @@ export function load(o) {
 export const NEEDS_BY_NAME = Object.fromEntries(NEEDS.map(n => [n.g, n]));
 /** 哪一種建築生產這個商品 */
 export const makerOf = g => Object.keys(BUILDINGS).find(k => BUILDINGS[k].out?.[0] === g);
-/** 哪一個城鎮賣這個商品 */
-export const sellerOf = g => Object.keys(CITIES).find(c => CITIES[c].sells[g]);
+/** 哪一個城鎮賣這個商品：先找已開放的，再找最近的 */
+export const sellerOf = (g, s) => Object.keys(CITIES).filter(c => CITIES[c].sells[g]).sort((a, b) => (s ? cityOpen(s, b) - cityOpen(s, a) : 0) || CITIES[a].days - CITIES[b].days)[0];

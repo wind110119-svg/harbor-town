@@ -30,3 +30,12 @@ test('從頭玩可以到 1000 人，途中數值都正常', () => {
 });
 test('完全不貿易也不會卡死', () => { const { s } = play({ trade: false, days: 200 }); assert.ok(s.pop >= 20); });
 test('離線清單包含所有程式檔案', () => { const sw = readFileSync('sw.js', 'utf8'); for (const f of JSON.parse(sw.match(/FILES = (\[.*?\])/)[1].replaceAll("'", '"'))) if (f !== './') assert.ok(existsSync(f), f); for (const f of ['app', 'art', 'data', 'engine', 'sea', 'town']) assert.ok(sw.includes(`js/${f}.js`)); assert.ok(Object.values(GOODS).every(g => g.icon)); });
+test('城鎮缺貨時漲價，充足時跌價', () => {
+  const s = E.newGame(), c = '霧灣', v = q => { s.city[c].s.陶器 = q; return E.sellValue(s, c, '陶器', 1); }, k = CITIES[c].wants.陶器[0] * 1.2 * 30;
+  assert.ok(v(0) > v(k / 2) * 1.5 && v(k / 2) > v(k) * 1.5); const b = q => { s.city[c].t.木材 = q; return E.buyCost(s, c, '木材', 1); }; assert.ok(b(5) > b(144) * 1.5);
+  s.city[c].s.陶器 = k; const p = E.wantRate(s, c, '陶器'); run(s, 20); assert.ok(E.wantRate(s, c, '陶器') > p, '用掉之後應該漲回來');
+});
+test('只有三座城鎮的舊存檔可以接著玩', () => {
+  const s = JSON.parse(JSON.stringify(play({ days: 150 }).s)); delete s.city.翠谷; delete s.city.雪松堡; const old = s.city.鐵岬.pop, t = E.load(s);
+  assert.equal(t.city.鐵岬.pop, old); assert.equal(t.city.翠谷.pop, CITIES.翠谷.pop); run(t, 10); assert.ok(E.names.every(g => t.st[g] >= 0));
+});
