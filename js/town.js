@@ -6,7 +6,7 @@ import { PORT, hasCart } from './haul.js';
 import { ROADS, burnable, occupied, isRoad, fits, efficiency, homeComfort, dist, seasonIndex, seasonDay, weather, terrain, NEEDS_BY_NAME } from './engine.js';
 
 const W = MAP.cols * T, H = MAP.rows * T;
-const TOP = 400; // 地圖北邊多畫的樹林，讓最上面的建築可以拉到資訊列下方
+const TOP = 400 - MAP.top * T; // 地圖北邊多畫的樹林，讓最上面的建築可以拉到資訊列下方
 export const BOX = { x: -110, y: -TOP, w: W + 220, h: H + 330 + TOP };
 const COLORS = ['#e2574c', '#3b82b5', '#f0b63d', '#8a62a8', '#fffdf6', '#2f7a4c'];
 const SHIP_COL = ['#e2574c', '#f0b63d', '#3b82b5', '#7a9a54', '#8a62a8'];
@@ -31,7 +31,7 @@ export class Town {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.sp = {}; this.view = { x: 13.5 * T, y: 22.5 * T, z: 1 };
     this.ghost = null; this.sel = null; this.dirty = true; this.clock = 0; this.pad = { top: 0, bottom: 0 }; this.hud = 230; this.trees = [];
-    for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) if (!isRoad(c, r)) {
+    for (let r = MAP.top; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) if (!isRoad(c, r)) {
       const d = Math.hypot(c - 13, (r - 21) * .8), p = hash(c, r); if (p < Math.min(.62, d * .045)) this.trees.push({ c, r, x: (c + .3 + hash(r, c) * .4) * T, y: (r + .3 + hash(c + 9, r) * .4) * T, k: Math.floor(hash(c, r + 5) * 4) });
     }
     this.folk = new Folk(); this.walked = 0; this.men = []; this.paths = new Map();
@@ -57,7 +57,7 @@ export class Town {
   resize() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
     this.w = r.width; this.h = r.height; this.d = d; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d);
-    this.minZ = Math.max(this.w / BOX.w, this.h / (H + 440), .42); this.clamp(); this.dirty = true;
+    this.minZ = Math.max(this.w / BOX.w, this.h / (H + 440 - MAP.top * T), .42); this.clamp(); this.dirty = true;
   }
   clamp() {
     const v = this.view; v.z = Math.max(this.minZ, Math.min(2.6, v.z));
@@ -170,7 +170,7 @@ export class Town {
     }
     if (this.ghost) {
       const G = this.ghost, D = BUILDINGS[G.k]; g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.4)';
-      for (let r = Math.max(0, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r) && !this.blocked?.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
+      for (let r = Math.max(MAP.top, Math.floor(y0 / T)); r < Math.min(MAP.rows, y1 / T); r++) for (let c = Math.max(0, Math.floor(x0 / T)); c < Math.min(MAP.cols, x1 / T); c++) if (!isRoad(c, r) && !occ.has(c + ',' + r) && !this.blocked?.has(c + ',' + r)) g.strokeRect(c * T + 1, r * T + 1, T - 2, T - 2);
       const ok = fits(s, G.k, G.c, G.r, occ), x = G.c * T, y = G.r * T; g.fillStyle = ok ? 'rgba(190,255,140,.85)' : 'rgba(226,87,76,.75)'; g.fillRect(x - 3, y - 3, D.w * T + 6, D.h * T + 6);
       const range = D.serve || D.garden || D.range || COMFORT.noise[G.k], loud = !!COMFORT.noise[G.k];
       if (range) { // 影響範圍
